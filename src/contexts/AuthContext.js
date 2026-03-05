@@ -1,12 +1,21 @@
 /**
- * Context de autenticación con Supabase como backend
+ * Context de autenticación dual:
+ * - Supabase cuando está configurado (producción)
+ * - localStorage como fallback (desarrollo sin Supabase)
  * Soporta roles: admin y usuario
  */
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import supabase from '../services/supabaseClient';
+import supabase, { isSupabaseConfigured } from '../services/supabaseClient';
 
 const AUTH_STORAGE_KEY = 'boxer_presupuestos_auth';
+const USERS_STORAGE_KEY = 'boxer_presupuestos_users';
+
+// Usuarios por defecto para modo local
+const DEFAULT_USERS = [
+  { id: 1, username: 'admin', password: 'admin123', nombre: 'Administrador', role: 'admin' },
+  { id: 2, username: 'usuario', password: 'usuario123', nombre: 'Usuario', role: 'usuario' }
+];
 
 const AuthContext = createContext(null);
 
@@ -18,62 +27,79 @@ export const useAuth = () => {
   return context;
 };
 
+// =============== LOCAL HELPERS ===============
+
+const getLocalUsers = () => {
+  try {
+    const stored = localStorage.getItem(USERS_STORAGE_KEY);
+    if (stored) return JSON.parse(stored);
+  } catch (e) { /* ignore */ }
+  localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(DEFAULT_USERS));
+  return [...DEFAULT_USERS];
+};
+
+const saveLocalUsers = (users) => {
+  localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+};
+
+// =============== PROVIDER ===============
+
 export const AuthProvider = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [user, setUser] = useState(null);
 
-  // Obtener datos de auth guardados en localStorage (sesión local)
   const getStoredAuth = useCallback(() => {
     try {
       const auth = localStorage.getItem(AUTH_STORAGE_KEY);
       if (auth) return JSON.parse(auth);
-    } catch (e) {
-      console.error('Error al leer auth de localStorage:', e);
-    }
+    } catch (e) { /* ignore */ }
     return null;
   }, []);
 
   const saveAuth = useCallback((authData) => {
-    try {
-      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authData));
-    } catch (e) {
-      console.error('Error al guardar auth en localStorage:', e);
-    }
+    try { localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authData)); } catch (e) { /* ignore */ }
   }, []);
 
   const clearAuth = useCallback(() => {
-    try {
-      localStorage.removeItem(AUTH_STORAGE_KEY);
-    } catch (e) {
-      console.error('Error al limpiar auth de localStorage:', e);
-    }
+    try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) { /* ignore */ }
   }, []);
 
-  // Al cargar, verificar si hay sesión guardada y que el usuario exista en Supabase
+  // Al cargar, verificar sesión
   useEffect(() => {
     const initAuth = async () => {
       const storedAuth = getStoredAuth();
       if (storedAuth && storedAuth.user) {
-        try {
-          const { data } = await supabase
-            .from('usuarios')
-            .select('id, username, nombre, role, activo')
-            .eq('id', storedAuth.user.id)
-            .eq('activo', true)
-            .single();
-
-          if (data) {
-            setUser(data);
+        if (isSupabaseConfigured) {
+          try {
+            const { data } = await supabase
+              .from('usuarios')
+              .select('id, username, nombre, role, activo')
+              .eq('id', storedAuth.user.id)
+              .eq('activo', true)
+              .single();
+            if (data) {
+              setUser(data);
+              setIsAuthenticated(true);
+              saveAuth({ user: data });
+            } else {
+              clearAuth();
+            }
+          } catch {
+            setUser(storedAuth.user);
             setIsAuthenticated(true);
-            saveAuth({ user: data });
+          }
+        } else {
+          // Modo local: verificar que el usuario exista
+          const users = getLocalUsers();
+          const exists = users.find(u => u.id === storedAuth.user.id);
+          if (exists) {
+            const userData = { id: exists.id, username: exists.username, nombre: exists.nombre, role: exists.role };
+            setUser(userData);
+            setIsAuthenticated(true);
           } else {
             clearAuth();
           }
-        } catch {
-          // Si Supabase falla, usar datos cacheados
-          setUser(storedAuth.user);
-          setIsAuthenticated(true);
         }
       }
       setIsLoading(false);
@@ -81,8 +107,24 @@ export const AuthProvider = ({ children }) => {
     initAuth();
   }, [getStoredAuth, clearAuth, saveAuth]);
 
-  // Función de login contra Supabase
+  // Login
   const login = async (username, password) => {
+    if (!isSupabaseConfigured) {
+      // Modo local
+      const users = getLocalUsers();
+      const found = users.find(
+        u => u.username.toLowerCase() === username.toLowerCase() && u.password === password
+      );
+      if (found) {
+        const userData = { id: found.id, username: found.username, nombre: found.nombre, role: found.role };
+        saveAuth({ user: userData });
+        setUser(userData);
+        setIsAuthenticated(true);
+        return { success: true };
+      }
+      return { success: false, error: 'Usuario o contraseña incorrectos' };
+    }
+
     try {
       const { data, error } = await supabase
         .from('usuarios')
@@ -107,38 +149,35 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Función de logout
+  // Logout
   const logout = useCallback(() => {
     clearAuth();
     setUser(null);
     setIsAuthenticated(false);
   }, [clearAuth]);
 
-  // Gestión de usuarios (solo admin) - operaciones contra Supabase
+  // Agregar usuario
   const addUser = useCallback(async (newUser) => {
+    if (!isSupabaseConfigured) {
+      const users = getLocalUsers();
+      const exists = users.find(u => u.username.toLowerCase() === newUser.username.toLowerCase());
+      if (exists) return { success: false, error: 'El nombre de usuario ya existe' };
+      const maxId = Math.max(...users.map(u => u.id), 0);
+      const userToAdd = { ...newUser, id: maxId + 1, username: newUser.username.toLowerCase() };
+      users.push(userToAdd);
+      saveLocalUsers(users);
+      return { success: true, user: userToAdd };
+    }
+
     try {
       const { data: existing } = await supabase
-        .from('usuarios')
-        .select('id')
-        .eq('username', newUser.username.toLowerCase())
-        .single();
-
-      if (existing) {
-        return { success: false, error: 'El nombre de usuario ya existe' };
-      }
+        .from('usuarios').select('id').eq('username', newUser.username.toLowerCase()).single();
+      if (existing) return { success: false, error: 'El nombre de usuario ya existe' };
 
       const { data, error } = await supabase
         .from('usuarios')
-        .insert({
-          username: newUser.username.toLowerCase(),
-          password_hash: newUser.password,
-          nombre: newUser.nombre,
-          role: newUser.role || 'usuario',
-          activo: true
-        })
-        .select()
-        .single();
-
+        .insert({ username: newUser.username.toLowerCase(), password_hash: newUser.password, nombre: newUser.nombre, role: newUser.role || 'usuario', activo: true })
+        .select().single();
       if (error) return { success: false, error: error.message };
       return { success: true, user: data };
     } catch (e) {
@@ -146,7 +185,27 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
+  // Actualizar usuario
   const updateUser = useCallback(async (userId, updates) => {
+    if (!isSupabaseConfigured) {
+      const users = getLocalUsers();
+      const idx = users.findIndex(u => u.id === userId);
+      if (idx === -1) return { success: false, error: 'Usuario no encontrado' };
+      if (updates.username && updates.username.toLowerCase() !== users[idx].username) {
+        const exists = users.find(u => u.username.toLowerCase() === updates.username.toLowerCase() && u.id !== userId);
+        if (exists) return { success: false, error: 'El nombre de usuario ya existe' };
+      }
+      users[idx] = { ...users[idx], ...updates };
+      if (updates.username) users[idx].username = updates.username.toLowerCase();
+      saveLocalUsers(users);
+      if (user && user.id === userId) {
+        const updated = { id: users[idx].id, username: users[idx].username, nombre: users[idx].nombre, role: users[idx].role };
+        setUser(updated);
+        saveAuth({ user: updated });
+      }
+      return { success: true };
+    }
+
     try {
       const dbUpdates = {};
       if (updates.username) dbUpdates.username = updates.username.toLowerCase();
@@ -154,25 +213,15 @@ export const AuthProvider = ({ children }) => {
       if (updates.role) dbUpdates.role = updates.role;
       if (updates.password) dbUpdates.password_hash = updates.password;
 
-      // Verificar username único si se cambia
       if (dbUpdates.username) {
         const { data: existing } = await supabase
-          .from('usuarios')
-          .select('id')
-          .eq('username', dbUpdates.username)
-          .neq('id', userId)
-          .single();
+          .from('usuarios').select('id').eq('username', dbUpdates.username).neq('id', userId).single();
         if (existing) return { success: false, error: 'El nombre de usuario ya existe' };
       }
 
-      const { error } = await supabase
-        .from('usuarios')
-        .update(dbUpdates)
-        .eq('id', userId);
-
+      const { error } = await supabase.from('usuarios').update(dbUpdates).eq('id', userId);
       if (error) return { success: false, error: error.message };
 
-      // Si se actualiza el usuario actual, refrescar estado
       if (user && user.id === userId) {
         const updated = { ...user };
         if (updates.username) updated.username = updates.username.toLowerCase();
@@ -181,38 +230,34 @@ export const AuthProvider = ({ children }) => {
         setUser(updated);
         saveAuth({ user: updated });
       }
-
       return { success: true };
     } catch (e) {
       return { success: false, error: e.message };
     }
   }, [user, saveAuth]);
 
+  // Eliminar usuario
   const deleteUser = useCallback(async (userId) => {
+    if (!isSupabaseConfigured) {
+      const users = getLocalUsers();
+      if (users.length <= 1) return { success: false, error: 'Debe haber al menos un usuario' };
+      const userToDelete = users.find(u => u.id === userId);
+      if (!userToDelete) return { success: false, error: 'Usuario no encontrado' };
+      const admins = users.filter(u => u.role === 'admin');
+      if (userToDelete.role === 'admin' && admins.length <= 1) {
+        return { success: false, error: 'Debe haber al menos un administrador' };
+      }
+      saveLocalUsers(users.filter(u => u.id !== userId));
+      return { success: true };
+    }
+
     try {
-      // Verificar que no sea el último admin
-      const { data: admins } = await supabase
-        .from('usuarios')
-        .select('id')
-        .eq('role', 'admin')
-        .eq('activo', true);
-
-      const { data: userToDelete } = await supabase
-        .from('usuarios')
-        .select('role')
-        .eq('id', userId)
-        .single();
-
+      const { data: admins } = await supabase.from('usuarios').select('id').eq('role', 'admin').eq('activo', true);
+      const { data: userToDelete } = await supabase.from('usuarios').select('role').eq('id', userId).single();
       if (userToDelete?.role === 'admin' && admins && admins.length <= 1) {
         return { success: false, error: 'Debe haber al menos un administrador' };
       }
-
-      // Soft delete: desactivar en vez de borrar
-      const { error } = await supabase
-        .from('usuarios')
-        .update({ activo: false })
-        .eq('id', userId);
-
+      const { error } = await supabase.from('usuarios').update({ activo: false }).eq('id', userId);
       if (error) return { success: false, error: error.message };
       return { success: true };
     } catch (e) {
@@ -220,7 +265,12 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
+  // Obtener todos los usuarios
   const getAllUsers = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      return getLocalUsers().map(u => ({ id: u.id, username: u.username, nombre: u.nombre, role: u.role }));
+    }
+
     try {
       const { data, error } = await supabase
         .from('usuarios')
