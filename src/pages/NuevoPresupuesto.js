@@ -226,26 +226,6 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
   const planesActivos = config.planes.filter(p => p.activo);
   const periodoLabel = PERIODOS.find(p => p.key === periodo)?.label || periodo;
 
-  // ===================== NAVIGATION BAR (arriba, siempre visible) =====================
-  const NavBar = () => (
-    <Paper sx={{ p: 1.5, mb: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, zIndex: 10, borderRadius: 2 }}>
-      <Button onClick={handleBack} disabled={activeStep === 0} startIcon={<ArrowBackIcon />} size="small">Anterior</Button>
-      {planSeleccionado && (
-        <Box sx={{ textAlign: 'center', flex: 1, mx: 1 }}>
-          <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1 }}>Total</Typography>
-          <Typography variant="h6" sx={{ fontWeight: 700, color: '#0066CC', lineHeight: 1.2, fontSize: { xs: '1rem', md: '1.25rem' } }}>{formatCurrency(calculos.total)}</Typography>
-          <Typography variant="caption" sx={{ color: '#9e9e9e', lineHeight: 1, fontSize: '0.65rem' }}>{formatARS(calculos.total, cotizacion)}</Typography>
-        </Box>
-      )}
-      {activeStep < steps.length - 1 ? (
-        <Button variant="contained" onClick={handleNext} endIcon={<ArrowForwardIcon />} size="small">Siguiente</Button>
-      ) : (
-        <Button variant="contained" onClick={handleGuardar} startIcon={<SaveIcon />} size="small"
-          color="success" sx={{ bgcolor: '#00C853', '&:hover': { bgcolor: '#00A844' } }}>Guardar</Button>
-      )}
-    </Paper>
-  );
-
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: '#F5F5F5' }}>
       <Container maxWidth="xl" sx={{ py: { xs: 1, md: 2 } }}>
@@ -253,24 +233,39 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
         <Box sx={{ mb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
           {isMobile && <IconButton onClick={onMenuToggle} size="small"><MenuIcon /></IconButton>}
           <Typography variant="h5" component="h1" sx={{ color: '#212121', fontWeight: 700, fontSize: { xs: '1.2rem', md: '1.5rem' } }}>Nuevo Presupuesto</Typography>
+          {planSeleccionado && (
+            <Box sx={{ ml: 'auto', textAlign: 'right' }}>
+              <Typography variant="body2" sx={{ fontWeight: 700, color: '#0066CC', lineHeight: 1.1 }}>{formatCurrency(calculos.total)}</Typography>
+              <Typography variant="caption" sx={{ color: '#9e9e9e', fontSize: '0.6rem', lineHeight: 1 }}>{formatARS(calculos.total, cotizacion)}</Typography>
+            </Box>
+          )}
         </Box>
 
         {guardado && <Alert severity="success" sx={{ mb: 1 }} icon={<CheckCircleIcon />}>Presupuesto guardado exitosamente. Redirigiendo...</Alert>}
         {error && <Alert severity="error" sx={{ mb: 1 }} onClose={() => setError(null)}>{error}</Alert>}
 
-        {/* Stepper compacto */}
-        <Paper sx={{ p: 1, mb: 1 }}>
-          <Stepper activeStep={activeStep} alternativeLabel nonLinear sx={{ '& .MuiStepLabel-label': { fontSize: '0.75rem' } }}>
+        {/* Stepper + nav buttons en una sola fila */}
+        <Paper sx={{ px: 1, py: 0.5, mb: 1.5, display: 'flex', alignItems: 'center', gap: 0.5, position: 'sticky', top: 0, zIndex: 10 }}>
+          <IconButton onClick={handleBack} disabled={activeStep === 0} size="small" sx={{ bgcolor: '#f5f5f5', width: 32, height: 32 }}>
+            <ArrowBackIcon fontSize="small" />
+          </IconButton>
+          <Stepper activeStep={activeStep} alternativeLabel nonLinear sx={{ flex: 1, '& .MuiStepLabel-label': { fontSize: '0.7rem' }, '& .MuiStepIcon-root': { fontSize: '1.2rem' } }}>
             {steps.map((label, index) => (
               <Step key={label} completed={!!completedSteps[index]}>
-                <StepButton onClick={() => handleStepClick(index)} sx={{ cursor: canGoToStep(index) ? 'pointer' : 'default', py: 0.5 }}>{label}</StepButton>
+                <StepButton onClick={() => handleStepClick(index)} sx={{ cursor: canGoToStep(index) ? 'pointer' : 'default', py: 0.3 }}>{label}</StepButton>
               </Step>
             ))}
           </Stepper>
+          {activeStep < steps.length - 1 ? (
+            <IconButton onClick={handleNext} size="small" sx={{ bgcolor: '#18181b', color: '#fff', width: 32, height: 32, '&:hover': { bgcolor: '#333' } }}>
+              <ArrowForwardIcon fontSize="small" />
+            </IconButton>
+          ) : (
+            <IconButton onClick={handleGuardar} size="small" sx={{ bgcolor: '#00C853', color: '#fff', width: 32, height: 32, '&:hover': { bgcolor: '#00A844' } }}>
+              <SaveIcon fontSize="small" />
+            </IconButton>
+          )}
         </Paper>
-
-        {/* Navegación ARRIBA */}
-        <NavBar />
 
         {/* ==================== STEP 0: Elegir Plan ==================== */}
         {activeStep === 0 && (
