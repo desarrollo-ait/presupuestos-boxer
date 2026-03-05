@@ -9,9 +9,11 @@ import supabase, { isSupabaseConfigured } from './supabaseClient';
 // =============== LOCAL STORAGE KEYS & DEFAULTS ===============
 
 const CONFIG_KEY = 'boxer_presupuestos_config';
+const CONFIG_VERSION = 2; // Bump to force localStorage reset when module prices change
 const PRESUPUESTOS_KEY = 'boxer_presupuestos_data';
 
 const DEFAULT_CONFIG = {
+  _configVersion: CONFIG_VERSION,
   moneda: 'USD',
   planes: [
     {
@@ -23,11 +25,11 @@ const DEFAULT_CONFIG = {
       ],
       modulos: [
         { nombre: 'Ventas', ponderacion: 10, habilitadoVenta: true, mensual: 15, trimestral: 45, semestral: 90, anual: 180 },
-        { nombre: 'Presupuestos', ponderacion: 5, habilitadoVenta: true, mensual: 8, trimestral: 23, semestral: 45, anual: 90 },
+        { nombre: 'Presupuestos', ponderacion: 5, habilitadoVenta: true, mensual: 7.50, trimestral: 22.50, semestral: 45, anual: 90 },
         { nombre: 'Cuentas', ponderacion: 10, habilitadoVenta: true, mensual: 15, trimestral: 45, semestral: 90, anual: 180 },
         { nombre: 'Compras', ponderacion: 20, habilitadoVenta: true, mensual: 30, trimestral: 90, semestral: 180, anual: 360 },
-        { nombre: 'Proveedores - 5 listas', ponderacion: 15, habilitadoVenta: true, esProveedor: true, mensual: 23, trimestral: 68, semestral: 135, anual: 270 },
-        { nombre: 'Clientes', ponderacion: 20, habilitadoVenta: true, mensual: 30, trimestral: 90, semestral: 180, anual: 180 },
+        { nombre: 'Proveedores - 10 listas', ponderacion: 30, habilitadoVenta: true, esProveedor: true, mensual: 45, trimestral: 135, semestral: 270, anual: 540 },
+        { nombre: 'Clientes', ponderacion: 20, habilitadoVenta: true, mensual: 30, trimestral: 90, semestral: 180, anual: 360 },
         { nombre: 'Artículos', ponderacion: 10, habilitadoVenta: true, mensual: 15, trimestral: 45, semestral: 90, anual: 180 },
         { nombre: 'Informes', ponderacion: 10, habilitadoVenta: true, mensual: 15, trimestral: 45, semestral: 90, anual: 180 },
         { nombre: 'Mercado Libre', ponderacion: 30, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
@@ -45,22 +47,22 @@ const DEFAULT_CONFIG = {
         { listas: 40, nombre: 'Proveedores - 40 listas', mensual: 75, trimestral: 225, semestral: 450, anual: 900 }
       ],
       modulos: [
-        { nombre: 'Dashboard', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 75, anual: 150 },
-        { nombre: 'Capacitaciones', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 75, anual: 150 },
-        { nombre: 'Ventas', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 75, anual: 150 },
-        { nombre: 'Presupuestos', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 75, anual: 150 },
-        { nombre: 'Cuentas', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 75, anual: 150 },
-        { nombre: 'Compras', ponderacion: 15, habilitadoVenta: true, mensual: 38, trimestral: 113, semestral: 225, anual: 450 },
-        { nombre: 'Proveedores - 20 listas', ponderacion: 30, habilitadoVenta: true, esProveedor: true, mensual: 38, trimestral: 113, semestral: 225, anual: 450 },
-        { nombre: 'Clientes', ponderacion: 15, habilitadoVenta: true, mensual: 38, trimestral: 113, semestral: 113, anual: 450 },
-        { nombre: 'Artículos', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 75, anual: 150 },
-        { nombre: 'Pedidos', ponderacion: 10, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
+        { nombre: 'Dashboard', ponderacion: 5, habilitadoVenta: true, mensual: 12.50, trimestral: 37.50, semestral: 75, anual: 150 },
+        { nombre: 'Capacitaciones', ponderacion: 5, habilitadoVenta: true, mensual: 12.50, trimestral: 37.50, semestral: 75, anual: 150 },
+        { nombre: 'Ventas', ponderacion: 5, habilitadoVenta: true, mensual: 12.50, trimestral: 37.50, semestral: 75, anual: 150 },
+        { nombre: 'Presupuestos', ponderacion: 5, habilitadoVenta: true, mensual: 12.50, trimestral: 37.50, semestral: 75, anual: 150 },
+        { nombre: 'Cuentas', ponderacion: 5, habilitadoVenta: true, mensual: 12.50, trimestral: 37.50, semestral: 75, anual: 150 },
+        { nombre: 'Compras', ponderacion: 15, habilitadoVenta: true, mensual: 37.50, trimestral: 112.50, semestral: 225, anual: 450 },
+        { nombre: 'Proveedores - 40 listas', ponderacion: 30, habilitadoVenta: true, esProveedor: true, mensual: 75, trimestral: 225, semestral: 450, anual: 900 },
+        { nombre: 'Clientes', ponderacion: 15, habilitadoVenta: true, mensual: 37.50, trimestral: 112.50, semestral: 225, anual: 450 },
+        { nombre: 'Artículos', ponderacion: 5, habilitadoVenta: true, mensual: 12.50, trimestral: 37.50, semestral: 75, anual: 150 },
+        { nombre: 'Pedidos', ponderacion: 10, habilitadoVenta: true, mensual: 25, trimestral: 75, semestral: 150, anual: 300 },
         { nombre: 'Informes', ponderacion: 10, habilitadoVenta: true, mensual: 25, trimestral: 75, semestral: 150, anual: 300 },
-        { nombre: 'Servidor en EEUU', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 38, anual: 0 },
-        { nombre: 'Mercado Libre', ponderacion: 22, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
-        { nombre: 'Ordenes de trabajo', ponderacion: 25, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
+        { nombre: 'Servidor en EEUU', ponderacion: 5, habilitadoVenta: true, mensual: 12.50, trimestral: 37.50, semestral: 75, anual: 150 },
+        { nombre: 'Mercado Libre', ponderacion: 22, habilitadoVenta: true, mensual: 55, trimestral: 165, semestral: 330, anual: 660 },
+        { nombre: 'Ordenes de trabajo', ponderacion: 25, habilitadoVenta: true, mensual: 62.50, trimestral: 187.50, semestral: 375, anual: 750 },
         { nombre: 'Mas pedidos', ponderacion: 80, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
-        { nombre: 'Tienda Nube', ponderacion: 18, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 }
+        { nombre: 'Tienda nube', ponderacion: 18, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 }
       ]
     },
     {
@@ -77,15 +79,15 @@ const DEFAULT_CONFIG = {
         { nombre: 'Presupuestos', ponderacion: 3, habilitadoVenta: true, mensual: 12, trimestral: 36, semestral: 72, anual: 144 },
         { nombre: 'Cuentas', ponderacion: 3, habilitadoVenta: true, mensual: 12, trimestral: 36, semestral: 72, anual: 144 },
         { nombre: 'Compras', ponderacion: 12, habilitadoVenta: true, mensual: 48, trimestral: 144, semestral: 288, anual: 576 },
-        { nombre: 'Proveedores - 40 listas', ponderacion: 27, habilitadoVenta: true, esProveedor: true, mensual: 75, trimestral: 225, semestral: 450, anual: 900 },
+        { nombre: 'Proveedores - 60 listas', ponderacion: 27, habilitadoVenta: true, esProveedor: true, mensual: 108, trimestral: 324, semestral: 648, anual: 1296 },
         { nombre: 'Clientes', ponderacion: 10, habilitadoVenta: true, mensual: 40, trimestral: 120, semestral: 240, anual: 480 },
         { nombre: 'Artículos', ponderacion: 17, habilitadoVenta: true, mensual: 68, trimestral: 204, semestral: 408, anual: 816 },
-        { nombre: 'Pedidos', ponderacion: 5, habilitadoVenta: true, mensual: 20, trimestral: 60, semestral: 120, anual: 240 },
+        { nombre: 'Pedidos', ponderacion: 5, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
         { nombre: 'Informes', ponderacion: 5, habilitadoVenta: true, mensual: 20, trimestral: 60, semestral: 120, anual: 240 },
-        { nombre: 'Mercado Libre', ponderacion: 15, habilitadoVenta: true, mensual: 60, trimestral: 180, semestral: 360, anual: 720 },
+        { nombre: 'Mercado Libre', ponderacion: 15, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
         { nombre: 'Ordenes de trabajo', ponderacion: 20, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
         { nombre: 'Mas pedidos', ponderacion: 70, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
-        { nombre: 'Tienda Nube', ponderacion: 15, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 }
+        { nombre: 'Tienda nube', ponderacion: 15, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 }
       ]
     }
   ],
@@ -154,8 +156,8 @@ const getLocalConfig = () => {
     const stored = localStorage.getItem(CONFIG_KEY);
     if (stored) {
       const parsed = JSON.parse(stored);
-      // Detectar config vieja (sin modulos o sin proveedoresOpciones) y resetear
-      if (parsed.planes && parsed.planes.length > 0 && (!parsed.planes[0].modulos || !parsed.planes[0].proveedoresOpciones)) {
+      // Detectar config vieja (sin modulos, sin proveedoresOpciones, o version desactualizada) y resetear
+      if (parsed.planes && parsed.planes.length > 0 && (!parsed.planes[0].modulos || !parsed.planes[0].proveedoresOpciones || (parsed._configVersion || 0) < CONFIG_VERSION)) {
         localStorage.removeItem(CONFIG_KEY);
       } else {
         return {
