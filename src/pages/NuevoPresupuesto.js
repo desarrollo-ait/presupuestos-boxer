@@ -502,6 +502,11 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                 </>
               )}
               {/* Tabla de Pagos moved inline below */}
+              <Divider orientation="vertical" flexItem />
+              <Button variant="outlined" size="small" startIcon={<AddIcon />} onClick={handleGuardarCotizacion}
+                sx={{ ml: 'auto', fontSize: '0.75rem', textTransform: 'none', whiteSpace: 'nowrap', height: 28 }}>
+                Guardar cotización
+              </Button>
             </Paper>
 
             <Grid container spacing={1}>
@@ -575,9 +580,24 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                     </TableBody>
                   </Table>
                 </TableContainer>
+
+                {/* TOTAL + Descuento below modules table */}
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 1, flexWrap: 'wrap' }}>
+                  <Paper sx={{ flex: 1, p: 1, bgcolor: '#f0f4ff', border: '2px solid #0066CC', borderRadius: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', minWidth: 200 }}>
+                    <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.8rem' }}>TOTAL</Typography>
+                    <Typography variant="h6" sx={{ fontWeight: 800, color: '#0066CC', lineHeight: 1 }}>{formatARS(calculos.total, cotizacion)}</Typography>
+                  </Paper>
+                  <FormControl size="small" sx={{ minWidth: 160 }}>
+                    <InputLabel sx={{ fontSize: '0.8rem' }}>Descuento</InputLabel>
+                    <Select value={descuentoSeleccionado || ''} onChange={(e) => setDescuentoSeleccionado(e.target.value || null)} label="Descuento" sx={{ fontSize: '0.85rem' }}>
+                      <MenuItem value="">Sin descuento</MenuItem>
+                      {descuentosActivos.map(d => <MenuItem key={d.id} value={d.id}>{d.nombre} ({d.porcentaje}%)</MenuItem>)}
+                    </Select>
+                  </FormControl>
+                </Box>
               </Grid>
 
-              {/* RIGHT: Payment + Discount + Total + Guardar cotización */}
+              {/* RIGHT: Payment methods + Saved cotizaciones */}
               <Grid item xs={12} lg={5}>
                 <Box sx={{ position: { lg: 'sticky' }, top: { lg: 70 } }}>
                   <PaymentMatrixInline />
@@ -616,30 +636,6 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                       <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center', py: 1 }}>Sin métodos para {periodoLabel}</Typography>
                     )}
                   </Box>
-
-                  <FormControl fullWidth size="small" sx={{ mb: 1.5 }}>
-                    <InputLabel sx={{ fontSize: '0.8rem' }}>Descuento</InputLabel>
-                    <Select value={descuentoSeleccionado || ''} onChange={(e) => setDescuentoSeleccionado(e.target.value || null)} label="Descuento" sx={{ fontSize: '0.85rem' }}>
-                      <MenuItem value="">Sin descuento</MenuItem>
-                      {descuentosActivos.map(d => <MenuItem key={d.id} value={d.id}>{d.nombre} ({d.porcentaje}%)</MenuItem>)}
-                    </Select>
-                  </FormControl>
-
-                  {/* TOTAL */}
-                  <Paper sx={{ p: 1.5, bgcolor: '#f0f4ff', border: '2px solid #0066CC', borderRadius: 2, mb: 1.5 }}>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Typography variant="body2" sx={{ fontWeight: 700 }}>TOTAL</Typography>
-                      <Box sx={{ textAlign: 'right' }}>
-                        <Typography variant="h5" sx={{ fontWeight: 800, color: '#0066CC', lineHeight: 1.1 }}>{formatARS(calculos.total, cotizacion)}</Typography>
-                      </Box>
-                    </Box>
-                  </Paper>
-
-                  {/* Guardar cotización button */}
-                  <Button fullWidth variant="outlined" startIcon={<AddIcon />} onClick={handleGuardarCotizacion}
-                    sx={{ mb: 1, fontSize: '0.8rem', textTransform: 'none' }}>
-                    Guardar como cotización
-                  </Button>
 
                   {/* Saved cotizaciones */}
                   {cotizaciones.length > 0 && (
