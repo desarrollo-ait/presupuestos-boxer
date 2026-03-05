@@ -17,7 +17,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
 import {
-  getConfig, saveConfig, saveDescuento, deleteDescuento, saveEmpresa, formatCurrency
+  getConfig, saveDescuento, deleteDescuento, saveEmpresa, formatCurrency
 } from '../services/storage';
 import { useAuth } from '../contexts/AuthContext';
 

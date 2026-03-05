@@ -170,7 +170,7 @@ const Guardados = ({ onMenuToggle }) => {
                   </Box>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="caption" color="text.secondary">
-                      {p.plan?.periodo === 'anual' ? 'Anual' : 'Mensual'}
+                      {p.plan?.periodo === 'anual' ? 'Anual' : p.plan?.periodo === 'semestral' ? 'Semestral' : p.plan?.periodo === 'trimestral' ? 'Trimestral' : 'Mensual'}
                     </Typography>
                     <Typography variant="h6" sx={{ fontWeight: 700, color: '#0066CC' }}>
                       {formatCurrency(p.total)}
@@ -231,7 +231,7 @@ const Guardados = ({ onMenuToggle }) => {
                       <Chip label={p.plan?.nombre} size="small" sx={{ bgcolor: '#E3F2FD', color: '#0066CC', fontWeight: 500 }} />
                     </TableCell>
                     <TableCell>
-                      <Chip label={p.plan?.periodo === 'anual' ? 'Anual' : 'Mensual'} size="small" variant="outlined" />
+                      <Chip label={p.plan?.periodo === 'anual' ? 'Anual' : p.plan?.periodo === 'semestral' ? 'Semestral' : p.plan?.periodo === 'trimestral' ? 'Trimestral' : 'Mensual'} size="small" variant="outlined" />
                     </TableCell>
                     <TableCell align="right">
                       <Typography variant="body2" sx={{ fontWeight: 700 }}>
@@ -293,7 +293,7 @@ const Guardados = ({ onMenuToggle }) => {
                     <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                       <Box>
                         <Typography variant="body1" sx={{ fontWeight: 600 }}>{dialogDetalle.plan?.nombre}</Typography>
-                        <Chip label={dialogDetalle.plan?.periodo === 'anual' ? 'Anual' : 'Mensual'} size="small" sx={{ mt: 0.5 }} />
+                        <Chip label={dialogDetalle.plan?.periodo === 'anual' ? 'Anual' : dialogDetalle.plan?.periodo === 'semestral' ? 'Semestral' : dialogDetalle.plan?.periodo === 'trimestral' ? 'Trimestral' : 'Mensual'} size="small" sx={{ mt: 0.5 }} />
                       </Box>
                       <Typography variant="body1" sx={{ fontWeight: 700 }}>
                         {formatCurrency(dialogDetalle.plan?.precio || 0)}
@@ -303,19 +303,19 @@ const Guardados = ({ onMenuToggle }) => {
 
                   <Divider sx={{ my: 2 }} />
 
-                  {/* Adicionales */}
+                  {/* Módulos */}
                   {dialogDetalle.adicionales?.length > 0 && (
                     <Box sx={{ mb: 2 }}>
                       <Typography variant="subtitle2" sx={{ color: '#757575', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.75rem', mb: 1 }}>
-                        Adicionales
+                        Módulos
                       </Typography>
                       {dialogDetalle.adicionales.map((a, idx) => (
                         <Box key={idx} sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                           <Typography variant="body2">
-                            {a.nombre} {a.tipo === 'por_unidad' ? `x${a.cantidad}` : ''}
+                            {a.nombre}
                           </Typography>
                           <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                            {formatCurrency(a.subtotal)}
+                            {formatCurrency(a.precio || a.subtotal || 0)}
                           </Typography>
                         </Box>
                       ))}
