@@ -452,6 +452,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                 return (
                   <Grid item xs={12} sm={6} lg={4} key={plan.id}>
                     <Card onClick={() => setPlanSeleccionado(plan.id)}
+                      onDoubleClick={() => { setPlanSeleccionado(plan.id); setCompletedSteps(prev => ({ ...prev, 0: true })); setActiveStep(1); }}
                       sx={{ cursor: 'pointer', height: '100%', display: 'flex', flexDirection: 'column',
                         border: isSelected ? `2px solid ${plan.color}` : '1px solid #e4e4e7',
                         boxShadow: isSelected ? `0 0 0 1px ${plan.color}` : '0 1px 2px 0 rgb(0 0 0 / 0.05)',
