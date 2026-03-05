@@ -220,46 +220,28 @@ const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, met
   doc.text(fecha, rightX, y + 4, { align: 'right' });
   y += 10;
 
-  // ===== DE / PARA — two columns =====
-  const colRight = pageWidth / 2 + 5;
-  let yL = y, yR = y;
-
-  if (empresa && empresa.nombre) {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7);
-    doc.setTextColor(...GRAY);
-    doc.text('DE', margin, yL); yL += 4;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
-    doc.setTextColor(...BLUE);
-    doc.text(empresa.nombre, margin, yL); yL += 4;
-    doc.setFontSize(7.5);
-    doc.setTextColor(...GRAY);
-    if (empresa.cuit) { doc.text(`CUIT: ${empresa.cuit}`, margin, yL); yL += 3.5; }
-    if (empresa.direccion) { doc.text(empresa.direccion, margin, yL); yL += 3.5; }
-    if (empresa.telefono) { doc.text(empresa.telefono, margin, yL); yL += 3.5; }
-    if (empresa.email) { doc.text(empresa.email, margin, yL); yL += 3.5; }
-  }
-
+  // ===== PARA (client info, inline) =====
   if (cliente && (cliente.nombre || cliente.empresa)) {
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7);
+    doc.setFontSize(8);
     doc.setTextColor(...GRAY);
-    doc.text('PARA', colRight, yR); yR += 4;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
+    const paraLabel = 'PARA:  ';
+    doc.text(paraLabel, margin, y);
+    const paraLabelW = doc.getTextWidth(paraLabel);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
     doc.setTextColor(...BLUE);
-    if (cliente.nombre) { doc.text(cliente.nombre, colRight, yR); yR += 4; }
+    doc.text(cliente.nombre || '', margin + paraLabelW, y);
+    y += 5;
+    doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(...GRAY);
-    if (cliente.empresa) { doc.text(cliente.empresa, colRight, yR); yR += 3.5; }
-    if (cliente.email) { doc.text(cliente.email, colRight, yR); yR += 3.5; }
-    if (cliente.telefono) { doc.text(cliente.telefono, colRight, yR); yR += 3.5; }
+    const details = [cliente.empresa, cliente.telefono, cliente.email].filter(Boolean).join('  \u00b7  ');
+    if (details) { doc.text(details, margin, y); y += 4; }
   }
 
-  y = Math.max(yL, yR) + 4;
   drawLine(doc, margin, y, rightX);
-  y += 8;
+  y += 6;
 
   // ===== BUILD COTIZACIONES ARRAY =====
   // The main selection is always the first cotización, additional ones follow
@@ -293,14 +275,6 @@ const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, met
   allCotizaciones.forEach((cot, idx) => {
     y = renderCotizacion(doc, cot, idx, margin, contentW, pageWidth, cotiz, y);
   });
-
-  // ===== COTIZACIÓN DÓLAR =====
-  y = checkPage(doc, y, 25);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7);
-  doc.setTextColor(...GRAY);
-  doc.text(`Cotizaci\u00f3n d\u00f3lar: $${cotiz} ARS/USD`, margin, y);
-  y += 8;
 
   // ===== VALIDEZ =====
   y = checkPage(doc, y, 20);

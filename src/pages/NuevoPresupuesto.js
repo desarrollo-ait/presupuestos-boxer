@@ -16,7 +16,6 @@ import {
   Badge
 } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
-import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
@@ -243,8 +242,12 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
       creadoPor: user?.nombre || 'Sistema', creadoPorId: user?.id || null, estado: 'borrador'
     };
     const result = await savePresupuesto(presupuesto);
-    if (result.success) { await saveCotizacion(cotizacion); setGuardado(true); setTimeout(() => navigate('/guardados'), 1500); }
-    else { setError('Error al guardar: ' + result.error); }
+    if (result.success) {
+      await saveCotizacion(cotizacion);
+      await generarPDF(getPDFData());
+      setGuardado(true);
+      setTimeout(() => navigate('/guardados'), 2000);
+    } else { setError('Error al guardar: ' + result.error); }
   };
 
   const getPDFData = () => ({
@@ -259,8 +262,6 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     empresa: config.empresa, cotizacionDolar: cotizacion,
     cotizaciones: cotizaciones.length > 0 ? cotizaciones : undefined
   });
-
-  const handleDescargarPDF = async () => { if ((!planActual && cotizaciones.length === 0) || !config) return; await generarPDF(getPDFData()); };
 
   const handleEnviarWhatsApp = async () => {
     if ((!planActual && cotizaciones.length === 0) || !config) return;
@@ -793,8 +794,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                 {clienteData.telefono && <Typography variant="body2" sx={{ fontSize: '0.85rem' }}><strong>Tel:</strong> {clienteData.telefono}</Typography>}
               </Paper>
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                <Button fullWidth variant="contained" startIcon={<SaveIcon />} onClick={handleGuardar}>Guardar</Button>
-                <Button fullWidth variant="outlined" startIcon={<PictureAsPdfIcon />} onClick={handleDescargarPDF}>PDF</Button>
+                <Button fullWidth variant="contained" startIcon={<SaveIcon />} onClick={handleGuardar}>Guardar y crear PDF</Button>
                 <Button fullWidth variant="outlined" startIcon={<WhatsAppIcon />} onClick={handleEnviarWhatsApp}
                   sx={{ borderColor: '#25D366', color: '#25D366', '&:hover': { borderColor: '#128C7E', bgcolor: '#25D36610' } }}>WhatsApp</Button>
                 <Button fullWidth variant="outlined" startIcon={<EmailIcon />} onClick={handleEnviarEmail}
