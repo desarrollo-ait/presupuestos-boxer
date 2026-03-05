@@ -13,6 +13,74 @@ const GRAY = [120, 120, 120];
 const LIGHT = [200, 200, 200];
 const WHITE = [255, 255, 255];
 
+// ===== Plan descriptions =====
+const PLAN_DESCRIPTIONS = {
+  'común': [
+    { bold: 'Servicio Básico de Soporte Técnico por Whatsapp e Implementación' },
+    { text: 'La implementación incluye puesta a punto del sistema, migraciones, videos explicativos y capacitaciones de 30 min por semana durante el primer mes.' }
+  ],
+  'super': [
+    { bold: 'Servicios Super' },
+    { bold: 'Servicio Avanzado de Implementación (Capacitaciones y puesta a punto del sistema) y Soporte técnico por Whatsapp' },
+    { text: 'La implementación incluye puesta a punto del sistema, migraciones, videos explicativos y capacitaciones (de 4 a 6 capacitaciones) de 1 hora por semana durante los primeros 2 meses.' },
+    { bold: 'Funcionalidad Artículo Padre / Agrupación de Artículos' },
+    { text: 'Con esta nueva funcionalidad el sistema te permite vincular artículos y asociarles códigos de tus listas de precios que te faciliten tanto la venta como la comparativa de precios.' },
+    { bullet: 'Prioridad MEDIA para Sugerencias' },
+    { bullet: 'Servidores en EEUU' },
+    { bullet: 'Cantidad de proveedores con imágenes de forma ILIMITADA' },
+    { text: 'Cromosol, Expoyer, BBA, A B C, DM Compras, Taranto, Autocor, Zerbini, Dercli, Arcore, Autopartes Juniors' },
+    { bullet: 'Actualizaciones de funcionalidades de forma semanal' },
+    { bullet: 'Posibilidad de tener diferentes márgenes de descuento y de recargo para Listas de Precios' }
+  ],
+  'premium': [
+    { bold: 'Servicios Premium' },
+    { bold: 'Servicio Premium de Implementación (Capacitaciones y puesta a punto del sistema) y Soporte técnico' },
+    { text: 'La implementación incluye puesta a punto del sistema, migraciones, videos explicativos y 10 capacitaciones de hasta 1 hora de duración por semana durante el primer mes sumado a 2 meses de seguimiento con reuniones más cortas para dudas puntuales.' },
+    { text: 'Primero se hará una reunión de "Kick Off" con el implementador para planificar en conjunto cómo será la incorporación del sistema al local y al equipo de trabajo.' },
+    { bullet: 'Prioridad ALTA para Sugerencias' },
+    { bullet: 'Actualizaciones de funcionalidades de forma semanal' },
+    { bullet: 'Acceso a la Comunidad Boxer y sus capacitaciones' },
+    { bullet: 'Cantidad de proveedores con imágenes de forma ILIMITADA' },
+    { text: 'Cromosol, Expoyer, BBA, A B C, DM Compras, Taranto, Autocor, Zerbini, Dercli, Arcore, Autopartes Juniors' },
+    { bold: 'Funcionalidad Artículo Padre / Agrupación de Artículos' }
+  ]
+};
+
+const GARANTIA_EXITO = {
+  titulo: 'Garantía de Éxito',
+  texto: 'El cliente puede pedir la total devolución de dinero dentro de los primeros 60 días de uso con la condición de que el mismo asista a las primeras 4 capacitaciones dentro de ese período de tiempo.'
+};
+
+// Render rich description blocks
+const renderDescriptionBlocks = (doc, blocks, margin, contentW, y) => {
+  blocks.forEach(block => {
+    y = checkPage(doc, y, 12);
+    if (block.bold) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(...BLUE);
+      const lines = doc.splitTextToSize(block.bold, contentW);
+      doc.text(lines, margin, y);
+      y += lines.length * 3.5 + 1.5;
+    } else if (block.bullet) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7);
+      doc.setTextColor(...BLUE);
+      const lines = doc.splitTextToSize('•  ' + block.bullet, contentW - 3);
+      doc.text(lines, margin + 2, y);
+      y += lines.length * 3.2 + 1;
+    } else if (block.text) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7);
+      doc.setTextColor(...GRAY);
+      const lines = doc.splitTextToSize(block.text, contentW);
+      doc.text(lines, margin, y);
+      y += lines.length * 3.2 + 2;
+    }
+  });
+  return y;
+};
+
 const loadHeaderImage = () => {
   return new Promise((resolve) => {
     const img = new Image();
@@ -67,6 +135,14 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
   doc.text(`OPCI\u00d3N ${idx + 1}`, margin + 4, y + 5.5);
   doc.text(`${planNombre}  \u2014  ${periodoLabel}`, rightX - 4, y + 5.5, { align: 'right' });
   y += 13;
+
+  // --- Plan description ---
+  const planKey = planNombre.toLowerCase().replace(/plan\s*/i, '').trim();
+  const descBlocks = PLAN_DESCRIPTIONS[planKey];
+  if (descBlocks) {
+    y = renderDescriptionBlocks(doc, descBlocks, margin, contentW, y);
+    y += 2;
+  }
 
   // --- Módulos incluidos ---
   if (modulos.length > 0) {
@@ -275,6 +351,27 @@ const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, met
   allCotizaciones.forEach((cot, idx) => {
     y = renderCotizacion(doc, cot, idx, margin, contentW, pageWidth, cotiz, y);
   });
+
+  // ===== GARANTÍA DE ÉXITO =====
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  const garantiaLines = doc.splitTextToSize(GARANTIA_EXITO.texto, contentW - 8);
+  const boxH = 10 + garantiaLines.length * 3.2 + 4;
+  y = checkPage(doc, y, boxH + 5);
+  doc.setFillColor(240, 249, 240);
+  doc.roundedRect(margin, y, contentW, boxH, 1.5, 1.5, 'F');
+  doc.setDrawColor(76, 175, 80);
+  doc.setLineWidth(0.4);
+  doc.roundedRect(margin, y, contentW, boxH, 1.5, 1.5, 'S');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(46, 125, 50);
+  doc.text(GARANTIA_EXITO.titulo, margin + 4, y + 5.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(...GRAY);
+  doc.text(garantiaLines, margin + 4, y + 10);
+  y += boxH + 4;
 
   // ===== VALIDEZ =====
   y = checkPage(doc, y, 20);
