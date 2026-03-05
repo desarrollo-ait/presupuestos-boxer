@@ -214,7 +214,7 @@ const Configuracion = ({ onMenuToggle }) => {
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>Cotización Dólar:</Typography>
                 <TextField size="small" type="number" value={config.cotizacionDolar || ''}
                   onChange={e => setConfig({ ...config, cotizacionDolar: parseFloat(e.target.value) || 0 })}
-                  disabled={readOnly} sx={{ width: 150 }}
+                  disabled={readOnly} sx={{ width: 220 }}
                   InputProps={{ startAdornment: <InputAdornment position="start">$</InputAdornment>, endAdornment: <InputAdornment position="end">ARS/USD</InputAdornment> }}
                 />
                 {isAdmin && (

@@ -265,19 +265,8 @@ const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, met
   // The main selection is always the first cotización, additional ones follow
   const allCotizaciones = [];
 
-  // Main cotización (current selection)
-  if (plan) {
-    allCotizaciones.push({
-      plan: { nombre: plan.nombre },
-      periodo,
-      modulos: adicionales || [],
-      metodosPago: allMetodosPago,
-      total: calculos?.total || 0,
-      descuento: descuento || null
-    });
-  }
-
-  // Additional cotizaciones
+  // If cotizaciones exist, use them as the options (they already include everything)
+  // Otherwise, use the main plan as the single option
   if (cotizaciones && cotizaciones.length > 0) {
     cotizaciones.forEach(cot => {
       allCotizaciones.push({
@@ -288,6 +277,15 @@ const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, met
         total: cot.total || 0,
         descuento: cot.descuento || null
       });
+    });
+  } else if (plan) {
+    allCotizaciones.push({
+      plan: { nombre: plan.nombre },
+      periodo,
+      modulos: adicionales || [],
+      metodosPago: allMetodosPago,
+      total: calculos?.total || 0,
+      descuento: descuento || null
     });
   }
 
