@@ -189,28 +189,48 @@ const saveLocalPresupuestos = (list) => {
 
 // =============== SUPABASE MAPPERS ===============
 
-const mapPlanFromDB = (p) => ({
+const mapModuloFromDB = (m) => ({
+  nombre: m.nombre, ponderacion: parseFloat(m.ponderacion || 0),
+  habilitadoVenta: m.habilitado_venta, esProveedor: m.es_proveedor || false,
+  mensual: parseFloat(m.mensual || 0), trimestral: parseFloat(m.trimestral || 0),
+  semestral: parseFloat(m.semestral || 0), anual: parseFloat(m.anual || 0),
+  _dbId: m.id, _orden: m.orden || 0
+});
+
+const mapProvOpcionFromDB = (o) => ({
+  listas: o.listas, nombre: o.nombre,
+  mensual: parseFloat(o.mensual || 0), trimestral: parseFloat(o.trimestral || 0),
+  semestral: parseFloat(o.semestral || 0), anual: parseFloat(o.anual || 0)
+});
+
+const mapPlanFromDB = (p, modulos, provOpciones) => ({
   id: p.id, nombre: p.nombre, descripcion: p.descripcion || '',
-  precioMensual: parseFloat(p.precio_mensual), precioAnual: parseFloat(p.precio_anual),
-  color: p.color, activo: p.activo, caracteristicas: p.caracteristicas || [], orden: p.orden
+  precioLista: parseFloat(p.precio_lista || 0),
+  color: p.color, activo: p.activo, orden: p.orden,
+  modulos: (modulos || []).sort((a, b) => (a._orden || 0) - (b._orden || 0)),
+  proveedoresOpciones: provOpciones || []
 });
 
-const mapPlanToDB = (p) => ({
-  nombre: p.nombre, descripcion: p.descripcion || '',
-  precio_mensual: p.precioMensual, precio_anual: p.precioAnual,
-  color: p.color, activo: p.activo, caracteristicas: p.caracteristicas || [], orden: p.orden || 0
+const mapMetodoPagoFromDB = (mp, periodos) => ({
+  id: mp.id, nombre: mp.nombre, activo: mp.activo,
+  periodos: (periodos || []).reduce((acc, p) => {
+    acc[p.periodo] = { disponible: p.disponible, porcentaje: parseFloat(p.porcentaje || 0) };
+    return acc;
+  }, {})
 });
-
-const mapAdicionalFromDB = (a) => ({ id: a.id, nombre: a.nombre, precio: parseFloat(a.precio), tipo: a.tipo, activo: a.activo });
 
 const mapPresupuestoFromDB = (p) => ({
   id: p.id, numero: p.numero,
-  plan: { id: p.plan_id, nombre: p.plan_nombre, precio: parseFloat(p.plan_precio), periodo: p.plan_periodo },
-  adicionales: p.adicionales || [],
+  plan: { id: p.plan_id, nombre: p.plan_nombre, periodo: p.plan_periodo },
+  modulos: p.modulos || [], adicionales: p.modulos || [],
+  metodosPago: p.metodos_pago || [],
+  metodoPago: (p.metodos_pago || [])[0] || null,
   descuento: p.descuento_nombre ? { id: p.descuento_id, nombre: p.descuento_nombre, porcentaje: parseFloat(p.descuento_porcentaje), monto: parseFloat(p.descuento_monto) } : null,
   subtotal: parseFloat(p.subtotal), descuentoMonto: parseFloat(p.descuento_monto || 0), total: parseFloat(p.total),
+  cotizacionDolar: parseFloat(p.cotizacion_dolar || 1200), totalARS: parseFloat(p.total_ars || 0),
   cliente: { nombre: p.cliente_nombre || '', empresa: p.cliente_empresa || '', email: p.cliente_email || '', telefono: p.cliente_telefono || '', notas: p.cliente_notas || '' },
-  estado: p.estado, creadoPor: p.creado_por_nombre || '', createdAt: p.created_at, updatedAt: p.updated_at
+  cotizaciones: p.cotizaciones || [],
+  estado: p.estado, creadoPor: p.creado_por_nombre || '', creadoPorId: p.creado_por_id, createdAt: p.created_at, updatedAt: p.updated_at
 });
 
 // =============== CONFIGURACIÓN ===============
@@ -219,21 +239,46 @@ export const getConfig = async () => {
   if (!isSupabaseConfigured) return getLocalConfig();
 
   try {
-    const [planesRes, adicionalesRes, descuentosRes, empresaRes] = await Promise.all([
+    const [planesRes, modulosRes, provRes, metodosRes, periodosRes, descuentosRes, empresaRes] = await Promise.all([
       supabase.from('planes').select('*').order('orden'),
-      supabase.from('adicionales').select('*').order('id'),
+      supabase.from('plan_modulos').select('*').order('orden'),
+      supabase.from('plan_proveedores_opciones').select('*'),
+      supabase.from('metodos_pago').select('*').order('id'),
+      supabase.from('metodo_pago_periodos').select('*'),
       supabase.from('descuentos').select('*').order('id'),
       supabase.from('empresa').select('*').limit(1).single()
     ]);
+
+    const modulosByPlan = {};
+    (modulosRes.data || []).forEach(m => {
+      if (!modulosByPlan[m.plan_id]) modulosByPlan[m.plan_id] = [];
+      modulosByPlan[m.plan_id].push(mapModuloFromDB(m));
+    });
+
+    const provByPlan = {};
+    (provRes.data || []).forEach(o => {
+      if (!provByPlan[o.plan_id]) provByPlan[o.plan_id] = [];
+      provByPlan[o.plan_id].push(mapProvOpcionFromDB(o));
+    });
+
+    const periodosByMetodo = {};
+    (periodosRes.data || []).forEach(p => {
+      if (!periodosByMetodo[p.metodo_pago_id]) periodosByMetodo[p.metodo_pago_id] = [];
+      periodosByMetodo[p.metodo_pago_id].push(p);
+    });
+
+    const empresaData = empresaRes.data || {};
     return {
-      planes: (planesRes.data || []).map(mapPlanFromDB),
-      adicionales: (adicionalesRes.data || []).map(mapAdicionalFromDB),
+      planes: (planesRes.data || []).map(p => mapPlanFromDB(p, modulosByPlan[p.id] || [], provByPlan[p.id] || [])),
+      adicionales: [],
+      metodosPago: (metodosRes.data || []).map(mp => mapMetodoPagoFromDB(mp, periodosByMetodo[mp.id] || [])),
       descuentos: (descuentosRes.data || []).map(d => ({ id: d.id, nombre: d.nombre, porcentaje: parseFloat(d.porcentaje), activo: d.activo })),
-      empresa: empresaRes.data || DEFAULT_CONFIG.empresa
+      cotizacionDolar: parseFloat(empresaData.cotizacion_dolar || 1200),
+      empresa: { nombre: empresaData.nombre || '', cuit: empresaData.cuit || '', direccion: empresaData.direccion || '', telefono: empresaData.telefono || '', email: empresaData.email || '', logo: empresaData.logo || '' }
     };
   } catch (e) {
     console.error('Error al obtener config:', e);
-    return { planes: [], adicionales: [], descuentos: [], empresa: DEFAULT_CONFIG.empresa };
+    return { planes: [], adicionales: [], metodosPago: [], descuentos: [], empresa: DEFAULT_CONFIG.empresa, cotizacionDolar: 1200 };
   }
 };
 
@@ -264,15 +309,43 @@ export const savePlan = async (plan) => {
     }
     return saveLocalConfig(config);
   }
-  const dbData = mapPlanToDB(plan);
-  if (plan.id) {
-    const { error } = await supabase.from('planes').update(dbData).eq('id', plan.id);
-    if (error) return { success: false, error: error.message };
-  } else {
-    const { error } = await supabase.from('planes').insert(dbData);
-    if (error) return { success: false, error: error.message };
+  try {
+    const dbPlan = { nombre: plan.nombre, descripcion: plan.descripcion || '', precio_lista: plan.precioLista || 0, color: plan.color, activo: plan.activo, orden: plan.orden || 0 };
+    let planId = plan.id;
+    if (planId) {
+      const { error } = await supabase.from('planes').update(dbPlan).eq('id', planId);
+      if (error) return { success: false, error: error.message };
+    } else {
+      const { data, error } = await supabase.from('planes').insert(dbPlan).select().single();
+      if (error) return { success: false, error: error.message };
+      planId = data.id;
+    }
+    // Replace modules: delete all then re-insert
+    await supabase.from('plan_modulos').delete().eq('plan_id', planId);
+    if (plan.modulos && plan.modulos.length > 0) {
+      const mods = plan.modulos.map((m, idx) => ({
+        plan_id: planId, nombre: m.nombre, ponderacion: m.ponderacion || 0,
+        habilitado_venta: m.habilitadoVenta, es_proveedor: m.esProveedor || false,
+        mensual: m.mensual || 0, trimestral: m.trimestral || 0, semestral: m.semestral || 0, anual: m.anual || 0, orden: idx
+      }));
+      const { error: modErr } = await supabase.from('plan_modulos').insert(mods);
+      if (modErr) return { success: false, error: modErr.message };
+    }
+    // Replace proveedores opciones
+    if (plan.proveedoresOpciones) {
+      await supabase.from('plan_proveedores_opciones').delete().eq('plan_id', planId);
+      if (plan.proveedoresOpciones.length > 0) {
+        const provs = plan.proveedoresOpciones.map(o => ({
+          plan_id: planId, listas: o.listas, nombre: o.nombre,
+          mensual: o.mensual || 0, trimestral: o.trimestral || 0, semestral: o.semestral || 0, anual: o.anual || 0
+        }));
+        await supabase.from('plan_proveedores_opciones').insert(provs);
+      }
+    }
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: e.message };
   }
-  return { success: true };
 };
 
 export const deletePlan = async (id) => {
@@ -290,9 +363,8 @@ export const deletePlan = async (id) => {
 
 export const getAdicionales = async () => {
   if (!isSupabaseConfigured) return getLocalConfig().adicionales;
-  const { data, error } = await supabase.from('adicionales').select('*').order('id');
-  if (error) { console.error('Error adicionales:', error); return []; }
-  return (data || []).map(mapAdicionalFromDB);
+  // Adicionales are now part of plan modulos, not a separate table
+  return [];
 };
 
 export const saveAdicional = async (adicional) => {
@@ -387,12 +459,13 @@ export const saveEmpresa = async (empresa) => {
     config.empresa = empresa;
     return saveLocalConfig(config);
   }
+  const dbData = { nombre: empresa.nombre || '', cuit: empresa.cuit || '', direccion: empresa.direccion || '', telefono: empresa.telefono || '', email: empresa.email || '', logo: empresa.logo || '' };
   const { data: existing } = await supabase.from('empresa').select('id').limit(1).single();
   if (existing) {
-    const { error } = await supabase.from('empresa').update(empresa).eq('id', existing.id);
+    const { error } = await supabase.from('empresa').update(dbData).eq('id', existing.id);
     if (error) return { success: false, error: error.message };
   } else {
-    const { error } = await supabase.from('empresa').insert(empresa);
+    const { error } = await supabase.from('empresa').insert(dbData);
     if (error) return { success: false, error: error.message };
   }
   return { success: true };
@@ -433,20 +506,23 @@ export const savePresupuesto = async (presupuesto) => {
     const dbData = {
       plan_id: presupuesto.plan?.id || null,
       plan_nombre: presupuesto.plan?.nombre || '',
-      plan_precio: presupuesto.plan?.precio || 0,
-      plan_periodo: presupuesto.plan?.periodo || 'mensual',
-      adicionales: presupuesto.adicionales || [],
+      plan_periodo: presupuesto.plan?.periodo || presupuesto.periodo || 'mensual',
+      modulos: presupuesto.modulos || presupuesto.adicionales || [],
+      metodos_pago: presupuesto.metodosPago || (presupuesto.metodoPago ? [presupuesto.metodoPago] : []),
       descuento_id: presupuesto.descuento?.id || null,
       descuento_nombre: presupuesto.descuento?.nombre || null,
       descuento_porcentaje: presupuesto.descuento?.porcentaje || 0,
       descuento_monto: presupuesto.descuentoMonto || presupuesto.descuento?.monto || 0,
       subtotal: presupuesto.subtotal || 0,
       total: presupuesto.total || 0,
+      cotizacion_dolar: presupuesto.cotizacionDolar || 1200,
+      total_ars: presupuesto.totalARS || 0,
       cliente_nombre: presupuesto.cliente?.nombre || '',
       cliente_empresa: presupuesto.cliente?.empresa || '',
       cliente_email: presupuesto.cliente?.email || '',
       cliente_telefono: presupuesto.cliente?.telefono || '',
       cliente_notas: presupuesto.cliente?.notas || '',
+      cotizaciones: presupuesto.cotizaciones || [],
       estado: presupuesto.estado || 'borrador',
       creado_por_id: presupuesto.creadoPorId || null,
       creado_por_nombre: presupuesto.creadoPor || ''
@@ -513,5 +589,13 @@ export const saveCotizacion = async (cotizacion) => {
     config.cotizacionDolar = cotizacion;
     return saveLocalConfig(config);
   }
-  return { success: true };
+  try {
+    const { data: existing } = await supabase.from('empresa').select('id').limit(1).single();
+    if (existing) {
+      await supabase.from('empresa').update({ cotizacion_dolar: cotizacion }).eq('id', existing.id);
+    }
+    return { success: true };
+  } catch (e) {
+    return { success: true };
+  }
 };
