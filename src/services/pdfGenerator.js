@@ -4,7 +4,7 @@
  */
 
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 
 const fmtUSD = (amount) => {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(amount || 0);
@@ -121,7 +121,7 @@ const buildPDF = async ({ plan, periodo, adicionales, descuento, cliente, calcul
     });
   }
 
-  doc.autoTable({
+  autoTable(doc, {
     startY: y,
     head: [[`${planNombre} — ${periodoLabel}`, 'USD', 'ARS']],
     body: tableBody,

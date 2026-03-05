@@ -21,7 +21,7 @@ import FilterListIcon from '@mui/icons-material/FilterList';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import EmailIcon from '@mui/icons-material/Email';
 import { getPresupuestos, deletePresupuesto, formatCurrency, formatARS, getConfig } from '../services/storage';
-import { generarPDF, generarPDFBlob } from '../services/pdfGenerator';
+import { generarPDF } from '../services/pdfGenerator';
 import { useAuth } from '../contexts/AuthContext';
 
 const PERIODO_LABEL = { mensual: 'Mensual', trimestral: 'Trimestral', semestral: 'Semestral', anual: 'Anual' };
@@ -88,18 +88,10 @@ const Guardados = ({ onMenuToggle }) => {
   const handleWhatsApp = async (p) => {
     const totalARS = formatARS(p.total, p.cotizacionDolar || cotizacion);
     const msg = `Hola ${p.cliente?.nombre || ''}, te envío el presupuesto #${p.numero} de *${p.plan?.nombre}*:\n\nTotal: *${formatCurrency(p.total)}* (${totalARS})\n\nSaludos, Boxer Gestión`;
-    // Intentar Web Share API nativa con PDF adjunto
-    if (navigator.share && navigator.canShare) {
-      try {
-        const data = await getPDFDataFromPresupuesto(p);
-        const { blob, fileName } = await generarPDFBlob(data);
-        const file = new File([blob], fileName, { type: 'application/pdf' });
-        if (navigator.canShare({ files: [file] })) {
-          await navigator.share({ title: `Presupuesto ${p.plan?.nombre}`, text: msg, files: [file] });
-          return;
-        }
-      } catch (e) { /* user cancelled or not supported */ }
-    }
+    // Descargar PDF primero
+    const data = await getPDFDataFromPresupuesto(p);
+    await generarPDF(data);
+    // Abrir WhatsApp con mensaje
     const tel = (p.cliente?.telefono || '').replace(/\D/g, '');
     const url = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
     window.open(url, '_blank');
@@ -109,17 +101,10 @@ const Guardados = ({ onMenuToggle }) => {
     const totalARS = formatARS(p.total, p.cotizacionDolar || cotizacion);
     const subject = `Presupuesto #${p.numero} - ${p.plan?.nombre} - Boxer Gestión`;
     const body = `Hola ${p.cliente?.nombre || ''},\n\nTe envío el presupuesto #${p.numero} (${p.plan?.nombre}):\n\nTotal: ${formatCurrency(p.total)} (${totalARS})\n\nSaludos,\nBoxer Gestión`;
-    if (navigator.share && navigator.canShare) {
-      try {
-        const data = await getPDFDataFromPresupuesto(p);
-        const { blob, fileName } = await generarPDFBlob(data);
-        const file = new File([blob], fileName, { type: 'application/pdf' });
-        if (navigator.canShare({ files: [file] })) {
-          await navigator.share({ title: subject, text: body, files: [file] });
-          return;
-        }
-      } catch (e) { /* fall through */ }
-    }
+    // Descargar PDF primero
+    const data = await getPDFDataFromPresupuesto(p);
+    await generarPDF(data);
+    // Abrir cliente de email
     window.open(`mailto:${p.cliente?.email || ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
   };
 
