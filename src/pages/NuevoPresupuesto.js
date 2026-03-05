@@ -407,23 +407,29 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
         {error && <Alert severity="error" sx={{ mb: 1 }} onClose={() => setError(null)}>{error}</Alert>}
 
         {/* Stepper + nav */}
-        <Paper sx={{ px: 1, py: 0.5, mb: 1.5, display: 'flex', alignItems: 'center', gap: 0.5, position: 'sticky', top: 0, zIndex: 10 }}>
-          <IconButton onClick={handleBack} disabled={activeStep === 0} size="small" sx={{ bgcolor: '#f5f5f5', width: 32, height: 32 }}>
+        <Paper sx={{ px: 2, py: 1, mb: 1.5, display: 'flex', alignItems: 'center', gap: 1, position: 'sticky', top: 0, zIndex: 10, overflow: 'hidden' }}>
+          <IconButton onClick={handleBack} disabled={activeStep === 0} size="small" sx={{ bgcolor: '#f5f5f5', width: 32, height: 32, flexShrink: 0 }}>
             <ArrowBackIcon fontSize="small" />
           </IconButton>
-          <Stepper activeStep={activeStep} alternativeLabel nonLinear sx={{ flex: 1, '& .MuiStepLabel-label': { fontSize: '0.7rem' }, '& .MuiStepIcon-root': { fontSize: '1.2rem' } }}>
+          <Stepper activeStep={activeStep} alternativeLabel nonLinear
+            sx={{ flex: 1, minWidth: 0,
+              '& .MuiStepLabel-label': { fontSize: '0.72rem', mt: 0.5 },
+              '& .MuiStepLabel-alternativeLabel': { mt: 0 },
+              '& .MuiStepIcon-root': { fontSize: '1.3rem' },
+              '& .MuiStepConnector-root': { top: 10 },
+            }}>
             {steps.map((label, index) => (
               <Step key={label} completed={!!completedSteps[index]}>
-                <StepButton onClick={() => handleStepClick(index)} sx={{ cursor: canGoToStep(index) ? 'pointer' : 'default', py: 0.3 }}>{label}</StepButton>
+                <StepButton onClick={() => handleStepClick(index)} sx={{ cursor: canGoToStep(index) ? 'pointer' : 'default', py: 0 }}>{label}</StepButton>
               </Step>
             ))}
           </Stepper>
           {activeStep < steps.length - 1 ? (
-            <IconButton onClick={handleNext} size="small" sx={{ bgcolor: '#18181b', color: '#fff', width: 32, height: 32, '&:hover': { bgcolor: '#333' } }}>
+            <IconButton onClick={handleNext} size="small" sx={{ bgcolor: '#18181b', color: '#fff', width: 32, height: 32, flexShrink: 0, '&:hover': { bgcolor: '#333' } }}>
               <ArrowForwardIcon fontSize="small" />
             </IconButton>
           ) : (
-            <IconButton onClick={handleGuardar} size="small" sx={{ bgcolor: '#00C853', color: '#fff', width: 32, height: 32, '&:hover': { bgcolor: '#00A844' } }}>
+            <IconButton onClick={handleGuardar} size="small" sx={{ bgcolor: '#00C853', color: '#fff', width: 32, height: 32, flexShrink: 0, '&:hover': { bgcolor: '#00A844' } }}>
               <SaveIcon fontSize="small" />
             </IconButton>
           )}
