@@ -553,7 +553,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
             <Grid container spacing={1.5}>
               {/* LEFT: Modules table */}
               <Grid item xs={12} lg={8}>
-                <TableContainer component={Paper} sx={{ maxHeight: 'calc(100vh - 280px)', overflow: 'auto' }}>
+                <TableContainer component={Paper}>
                   <Table size="small" stickyHeader>
                     <TableHead>
                       <TableRow>
