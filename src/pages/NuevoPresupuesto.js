@@ -396,12 +396,6 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
               <Chip label="Cotizaciones" size="small" variant="outlined" />
             </Badge>
           )}
-          {planSeleccionado && (
-            <Box sx={{ ml: 'auto', textAlign: 'right' }}>
-              <Typography variant="body2" sx={{ fontWeight: 700, color: '#0066CC', lineHeight: 1.1 }}>{formatCurrency(calculos.total)}</Typography>
-              <Typography variant="caption" sx={{ color: '#9e9e9e', fontSize: '0.6rem', lineHeight: 1 }}>{formatARS(calculos.total, cotizacion)}</Typography>
-            </Box>
-          )}
         </Box>
 
         {guardado && <Alert severity="success" sx={{ mb: 1 }} icon={<CheckCircleIcon />}>Presupuesto guardado exitosamente. Redirigiendo...</Alert>}
@@ -471,12 +465,12 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                         </Box>
                         <Typography variant="caption" color="text.secondary">{plan.descripcion}</Typography>
                         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.5, mt: 1 }}>
-                          <Typography variant="h5" sx={{ fontWeight: 700 }}>{formatCurrency(plan.precioLista)}</Typography>
+                          <Typography variant="h5" sx={{ fontWeight: 700 }}>{formatARS(plan.precioLista, cotizacion)}</Typography>
                           <Typography variant="caption" color="text.secondary">/mes</Typography>
                         </Box>
-                        <Typography variant="caption" sx={{ color: '#9e9e9e', fontSize: '0.7rem' }}>{formatARS(plan.precioLista, cotizacion)}</Typography>
+                        <Typography variant="caption" sx={{ color: '#9e9e9e', fontSize: '0.7rem' }}>{formatCurrency(plan.precioLista)}</Typography>
                         <Box sx={{ mt: 1, display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                          <Chip label={`${periodoLabel}: ${formatCurrency(precioTotal)}`} size="small"
+                          <Chip label={`${periodoLabel}: ${formatARS(precioTotal, cotizacion)}`} size="small"
                             sx={{ bgcolor: plan.color + '15', color: plan.color, fontWeight: 600, height: 22, fontSize: '0.7rem' }} />
                           {plan.proveedoresOpciones && (
                             <Chip label={`Listas: ${plan.proveedoresOpciones.map(o => o.listas).join('/')}`} size="small" variant="outlined" sx={{ height: 22, fontSize: '0.65rem' }} />
@@ -488,7 +482,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                             <Box key={idx} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.2 }}>
                               <CheckCircleIcon sx={{ fontSize: 12, color: mod.habilitadoVenta ? plan.color : '#e0e0e0' }} />
                               <Typography variant="caption" sx={{ color: mod.habilitadoVenta ? 'text.primary' : '#bdbdbd', textDecoration: mod.habilitadoVenta ? 'none' : 'line-through', lineHeight: 1.3 }}>
-                                {mod.nombre}{mod.habilitadoVenta && <span style={{ color: '#999' }}> {formatCurrency(mod[periodo])}</span>}
+                                {mod.nombre}{mod.habilitadoVenta && <span style={{ color: '#999' }}> {formatARS(mod[periodo], cotizacion)}</span>}
                               </Typography>
                             </Box>
                           ))}
@@ -597,7 +591,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                                   color: isActive && isSel ? planActual.color : (isSel ? '#333' : '#999'),
                                   bgcolor: isActive ? planActual.color + '04' : 'inherit'
                                 }}>
-                                  {val > 0 ? formatCurrency(val) : '—'}
+                                  {val > 0 ? formatARS(val, cotizacion) : '—'}
                                 </TableCell>
                               );
                             })}
@@ -614,7 +608,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                               fontWeight: 700, fontSize: isActive ? '0.95rem' : '0.8rem',
                               color: isActive ? planActual.color : '#555', borderTop: '2px solid #ddd', px: 1
                             }}>
-                              {formatCurrency(sub)}
+                              {formatARS(sub, cotizacion)}
                             </TableCell>
                           );
                         })}
@@ -652,8 +646,8 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                               </Box>
                             </Box>
                             <Box sx={{ textAlign: 'right' }}>
-                              <Typography variant="body2" sx={{ fontWeight: 700, color: '#0066CC', fontSize: '0.82rem' }}>{formatCurrency(totalConPago)}</Typography>
-                              <Typography variant="caption" sx={{ color: '#9e9e9e', fontSize: '0.62rem' }}>{formatARS(totalConPago, cotizacion)}</Typography>
+                              <Typography variant="body2" sx={{ fontWeight: 700, color: '#0066CC', fontSize: '0.82rem' }}>{formatARS(totalConPago, cotizacion)}</Typography>
+                              <Typography variant="caption" sx={{ color: '#9e9e9e', fontSize: '0.62rem' }}>{formatCurrency(totalConPago)}</Typography>
                             </Box>
                           </Box>
                         </Paper>
@@ -677,8 +671,8 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <Typography variant="body2" sx={{ fontWeight: 700 }}>TOTAL</Typography>
                       <Box sx={{ textAlign: 'right' }}>
-                        <Typography variant="h5" sx={{ fontWeight: 800, color: '#0066CC', lineHeight: 1.1 }}>{formatCurrency(calculos.total)}</Typography>
-                        <Typography variant="caption" sx={{ color: '#777', fontSize: '0.7rem' }}>{formatARS(calculos.total, cotizacion)}</Typography>
+                        <Typography variant="h5" sx={{ fontWeight: 800, color: '#0066CC', lineHeight: 1.1 }}>{formatARS(calculos.total, cotizacion)}</Typography>
+                        <Typography variant="caption" sx={{ color: '#777', fontSize: '0.7rem' }}>{formatCurrency(calculos.total)}</Typography>
                       </Box>
                     </Box>
                   </Paper>
@@ -702,7 +696,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                               {idx + 1}. {c.plan.nombre} — {c.periodoLabel}
                             </Typography>
                             <Typography variant="caption" sx={{ display: 'block', color: '#0066CC', fontWeight: 600, fontSize: '0.7rem' }}>
-                              {formatCurrency(c.total)}
+                              {formatARS(c.total, cotizacion)}
                             </Typography>
                           </Box>
                           <IconButton size="small" onClick={() => handleEliminarCotizacion(c.id)} sx={{ p: 0.3 }}>
@@ -757,8 +751,42 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
         {activeStep === 3 && (planActual || cotizaciones.length > 0) && (
           <Grid container spacing={2}>
             <Grid item xs={12} md={8}>
-              {/* Current config */}
-              {planActual && (
+              {/* All cotizaciones (saved + current if not duplicated) */}
+              {cotizaciones.map((c, idx) => (
+                <Paper key={c.id} sx={{ p: 2, mb: 1.5, borderLeft: `4px solid #0066CC` }}>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
+                    <Box>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Cotización {idx + 1}: {c.plan.nombre}</Typography>
+                      <Chip label={c.periodoLabel} size="small" sx={{ mt: 0.3 }} />
+                    </Box>
+                    <Box sx={{ textAlign: 'right' }}>
+                      <Typography variant="h6" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(c.total, cotizacion)}</Typography>
+                      <Typography variant="caption" sx={{ color: '#9e9e9e' }}>{formatCurrency(c.total)}</Typography>
+                    </Box>
+                  </Box>
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.5 }}>
+                    {c.modulos.map((m, i) => <Chip key={i} label={m.nombre} size="small" variant="outlined" sx={{ fontSize: '0.7rem' }} />)}
+                  </Box>
+                  {c.metodosPago.length > 0 && (
+                    <Box sx={{ mt: 1 }}>
+                      <Typography variant="caption" sx={{ fontWeight: 600, color: '#757575', textTransform: 'uppercase', fontSize: '0.68rem' }}>Formas de Pago</Typography>
+                      {c.metodosPago.map(mp => (
+                        <Box key={mp.id} sx={{ display: 'flex', justifyContent: 'space-between', mt: 0.3 }}>
+                          <Typography variant="body2" sx={{ fontSize: '0.82rem' }}>
+                            {mp.nombre} {mp.porcentaje !== 0 && <span style={{ color: mp.porcentaje < 0 ? '#2E7D32' : '#E65100' }}>({mp.porcentaje > 0 ? '+' : ''}{mp.porcentaje}%)</span>}
+                          </Typography>
+                          <Box sx={{ textAlign: 'right' }}>
+                            <Typography variant="body2" sx={{ fontWeight: 600, color: '#0066CC' }}>{formatARS(mp.total, cotizacion)}</Typography>
+                            <Typography variant="caption" sx={{ color: '#9e9e9e', fontSize: '0.6rem' }}>{formatCurrency(mp.total)}</Typography>
+                          </Box>
+                        </Box>
+                      ))}
+                    </Box>
+                  )}
+                </Paper>
+              ))}
+              {/* Current unsaved config — only show if no cotizaciones saved yet */}
+              {cotizaciones.length === 0 && planActual && (
                 <Paper sx={{ p: 2, mb: 2 }}>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
                     <Box>
@@ -766,8 +794,8 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                       <Chip label={periodoLabel} size="small" sx={{ mt: 0.5 }} />
                     </Box>
                     <Box sx={{ textAlign: 'right' }}>
-                      <Typography variant="h5" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatCurrency(calculos.total)}</Typography>
-                      <Typography variant="body2" sx={{ color: '#9e9e9e' }}>{formatARS(calculos.total, cotizacion)}</Typography>
+                      <Typography variant="h5" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(calculos.total, cotizacion)}</Typography>
+                      <Typography variant="body2" sx={{ color: '#9e9e9e' }}>{formatCurrency(calculos.total)}</Typography>
                     </Box>
                   </Box>
                   <Divider sx={{ my: 1 }} />
@@ -779,7 +807,6 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                       return <Chip key={idx} label={mod.nombre} size="small" variant="outlined" sx={{ fontSize: '0.72rem' }} />;
                     })}
                   </Box>
-                  {/* Payment methods */}
                   {metodosPagoIds.length > 0 && (
                     <>
                       <Divider sx={{ my: 1 }} />
@@ -790,8 +817,8 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                             {mp.nombre} {mp.porcentaje !== 0 && <span style={{ color: mp.porcentaje < 0 ? '#2E7D32' : '#E65100' }}>({mp.porcentaje > 0 ? '+' : ''}{mp.porcentaje}%)</span>}
                           </Typography>
                           <Box sx={{ textAlign: 'right' }}>
-                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatCurrency(mp.total)}</Typography>
-                            <Typography variant="caption" sx={{ color: '#9e9e9e', fontSize: '0.65rem' }}>{formatARS(mp.total, cotizacion)}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(mp.total, cotizacion)}</Typography>
+                            <Typography variant="caption" sx={{ color: '#9e9e9e', fontSize: '0.65rem' }}>{formatCurrency(mp.total)}</Typography>
                           </Box>
                         </Box>
                       ))}
@@ -799,28 +826,6 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                   )}
                 </Paper>
               )}
-
-              {/* Saved cotizaciones */}
-              {cotizaciones.map((c, idx) => (
-                <Paper key={c.id} sx={{ p: 2, mb: 1.5, borderLeft: `4px solid #0066CC` }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Cotización {idx + 1}: {c.plan.nombre} — {c.periodoLabel}</Typography>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatCurrency(c.total)}</Typography>
-                  </Box>
-                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.5 }}>
-                    {c.modulos.map((m, i) => <Chip key={i} label={m.nombre} size="small" variant="outlined" sx={{ fontSize: '0.7rem' }} />)}
-                  </Box>
-                  {c.metodosPago.length > 0 && (
-                    <Box sx={{ mt: 0.5 }}>
-                      {c.metodosPago.map(mp => (
-                        <Typography key={mp.id} variant="caption" sx={{ display: 'block', color: '#555' }}>
-                          {mp.nombre}: {formatCurrency(mp.total)} ({formatARS(mp.total, cotizacion)})
-                        </Typography>
-                      ))}
-                    </Box>
-                  )}
-                </Paper>
-              ))}
             </Grid>
             <Grid item xs={12} md={4}>
               <Paper sx={{ p: 1.5, mb: 1.5, bgcolor: '#FFF8E1', border: '1px solid #FFE082' }}>

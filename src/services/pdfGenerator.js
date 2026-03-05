@@ -156,12 +156,12 @@ const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, met
   doc.setFontSize(16);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(55, 81, 207);
-  doc.text(fmtUSD(calculos?.total || 0), centerX, y + 17, { align: 'center' });
+  doc.text(fmtARS(calculos?.total || 0, cotiz), centerX, y + 17, { align: 'center' });
 
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(130, 130, 130);
-  doc.text(fmtARS(calculos?.total || 0, cotiz), centerX, y + 22, { align: 'center' });
+  doc.text(fmtUSD(calculos?.total || 0), centerX, y + 22, { align: 'center' });
 
   y += boxH + 5;
 
@@ -207,7 +207,7 @@ const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, met
       y += 4;
       doc.setFontSize(8);
       doc.setTextColor(130, 130, 130);
-      doc.text(`(${fmtUSD(totalConPago)})`, centerX, y, { align: 'center' });
+      doc.text(fmtUSD(totalConPago), centerX, y, { align: 'center' });
       y += 5;
 
       // Installments
@@ -218,7 +218,7 @@ const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, met
         doc.setFontSize(9);
         doc.setTextColor(0, 0, 0);
         doc.setFont('helvetica', 'normal');
-        doc.text(`C/CUOTA: ${fmtUSD(valorCuota)}  (${fmtARS(valorCuota, cotiz)})`, centerX, y, { align: 'center' });
+        doc.text(`C/CUOTA: ${fmtARS(valorCuota, cotiz)}  (${fmtUSD(valorCuota)})`, centerX, y, { align: 'center' });
         y += 5;
       }
 

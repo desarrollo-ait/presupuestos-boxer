@@ -488,21 +488,15 @@ export const getPresupuestoById = async (id) => {
 
 // =============== UTILIDADES ===============
 
-export const formatCurrency = (amount, currency = 'USD') => {
-  if (currency === 'USD') {
-    return 'USD ' + new Intl.NumberFormat('es-AR', {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2
-    }).format(amount || 0);
-  }
-  return new Intl.NumberFormat('es-AR', {
-    style: 'currency',
-    currency: 'ARS',
+// formatCurrency: USD display (secondary)
+export const formatCurrency = (amount) => {
+  return 'USD ' + new Intl.NumberFormat('es-AR', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0
   }).format(amount || 0);
 };
 
+// formatARS: ARS display (primary) — takes USD amount and cotizacion
 export const formatARS = (amountUSD, cotizacion) => {
   const ars = (amountUSD || 0) * (cotizacion || 1);
   return new Intl.NumberFormat('es-AR', {

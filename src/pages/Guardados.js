@@ -74,9 +74,12 @@ const Guardados = ({ onMenuToggle }) => {
       plan: presupuesto.plan, periodo: presupuesto.plan?.periodo,
       adicionales: presupuesto.adicionales || presupuesto.modulos || [],
       descuento: presupuesto.descuento, cliente: presupuesto.cliente,
+      metodosPago: presupuesto.metodosPago || (presupuesto.metodoPago ? [presupuesto.metodoPago] : []),
+      metodoPago: presupuesto.metodoPago,
       calculos: { precioPlan: presupuesto.subtotal, subtotal: presupuesto.subtotal, descuento: presupuesto.descuentoMonto, total: presupuesto.total },
       empresa: cfg.empresa, numero: presupuesto.numero,
-      cotizacionDolar: presupuesto.cotizacionDolar || cotizacion
+      cotizacionDolar: presupuesto.cotizacionDolar || cotizacion,
+      cotizaciones: presupuesto.cotizaciones
     };
   };
 
@@ -232,8 +235,8 @@ const Guardados = ({ onMenuToggle }) => {
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="caption" color="text.secondary">{PERIODO_LABEL[p.plan?.periodo] || 'Mensual'}</Typography>
                     <Box sx={{ textAlign: 'right' }}>
-                      <Typography variant="h6" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatCurrency(p.total)}</Typography>
-                      <Typography variant="caption" sx={{ color: '#9e9e9e' }}>{formatARS(p.total, p.cotizacionDolar || cotizacion)}</Typography>
+                      <Typography variant="h6" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(p.total, p.cotizacionDolar || cotizacion)}</Typography>
+                      <Typography variant="caption" sx={{ color: '#9e9e9e' }}>{formatCurrency(p.total)}</Typography>
                     </Box>
                   </Box>
                 </CardContent>
@@ -275,8 +278,8 @@ const Guardados = ({ onMenuToggle }) => {
                     <TableCell><Chip label={p.plan?.nombre} size="small" sx={{ bgcolor: '#E3F2FD', color: '#0066CC', fontWeight: 500 }} /></TableCell>
                     <TableCell><Chip label={PERIODO_LABEL[p.plan?.periodo] || 'Mensual'} size="small" variant="outlined" /></TableCell>
                     <TableCell align="right">
-                      <Typography variant="body2" sx={{ fontWeight: 700 }}>{formatCurrency(p.total)}</Typography>
-                      <Typography variant="caption" sx={{ color: '#9e9e9e', display: 'block' }}>{formatARS(p.total, p.cotizacionDolar || cotizacion)}</Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>{formatARS(p.total, p.cotizacionDolar || cotizacion)}</Typography>
+                      <Typography variant="caption" sx={{ color: '#9e9e9e', display: 'block' }}>{formatCurrency(p.total)}</Typography>
                     </TableCell>
                     <TableCell><Typography variant="body2">{p.creadoPor || '-'}</Typography></TableCell>
                     <TableCell align="center">
@@ -301,10 +304,10 @@ const Guardados = ({ onMenuToggle }) => {
             </Typography>
             <Box sx={{ textAlign: 'right' }}>
               <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                Total: {formatCurrency(presupuestosFiltrados.reduce((acc, p) => acc + (p.total || 0), 0))}
+                Total: {formatARS(presupuestosFiltrados.reduce((acc, p) => acc + (p.total || 0), 0), cotizacion)}
               </Typography>
               <Typography variant="caption" sx={{ color: '#9e9e9e' }}>
-                {formatARS(presupuestosFiltrados.reduce((acc, p) => acc + (p.total || 0), 0), cotizacion)}
+                {formatCurrency(presupuestosFiltrados.reduce((acc, p) => acc + (p.total || 0), 0))}
               </Typography>
             </Box>
           </Paper>
@@ -330,8 +333,8 @@ const Guardados = ({ onMenuToggle }) => {
                         <Chip label={PERIODO_LABEL[dialogDetalle.plan?.periodo] || 'Mensual'} size="small" sx={{ mt: 0.5 }} />
                       </Box>
                       <Box sx={{ textAlign: 'right' }}>
-                        <Typography variant="body1" sx={{ fontWeight: 700 }}>{formatCurrency(dialogDetalle.subtotal || 0)}</Typography>
-                        <Typography variant="caption" sx={{ color: '#9e9e9e' }}>{formatARS(dialogDetalle.subtotal || 0, dialogDetalle.cotizacionDolar || cotizacion)}</Typography>
+                        <Typography variant="body1" sx={{ fontWeight: 700 }}>{formatARS(dialogDetalle.subtotal || 0, dialogDetalle.cotizacionDolar || cotizacion)}</Typography>
+                        <Typography variant="caption" sx={{ color: '#9e9e9e' }}>{formatCurrency(dialogDetalle.subtotal || 0)}</Typography>
                       </Box>
                     </Box>
                   </Box>
@@ -344,8 +347,8 @@ const Guardados = ({ onMenuToggle }) => {
                         <Box key={idx} sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                           <Typography variant="body2">{a.nombre}</Typography>
                           <Box sx={{ textAlign: 'right' }}>
-                            <Typography variant="body2" sx={{ fontWeight: 500 }}>{formatCurrency(a.precio || a.subtotal || 0)}</Typography>
-                            <Typography variant="caption" sx={{ color: '#9e9e9e', display: 'block', fontSize: '0.65rem' }}>{formatARS(a.precio || a.subtotal || 0, dialogDetalle.cotizacionDolar || cotizacion)}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 500 }}>{formatARS(a.precio || a.subtotal || 0, dialogDetalle.cotizacionDolar || cotizacion)}</Typography>
+                            <Typography variant="caption" sx={{ color: '#9e9e9e', display: 'block', fontSize: '0.65rem' }}>{formatCurrency(a.precio || a.subtotal || 0)}</Typography>
                           </Box>
                         </Box>
                       ))}
@@ -357,7 +360,7 @@ const Guardados = ({ onMenuToggle }) => {
                     <Box sx={{ mb: 2 }}>
                       <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                         <Typography variant="body2" color="error">Descuento: {dialogDetalle.descuento.nombre} ({dialogDetalle.descuento.porcentaje}%)</Typography>
-                        <Typography variant="body2" color="error" sx={{ fontWeight: 500 }}>-{formatCurrency(dialogDetalle.descuentoMonto)}</Typography>
+                        <Typography variant="body2" color="error" sx={{ fontWeight: 500 }}>-{formatARS(dialogDetalle.descuentoMonto, dialogDetalle.cotizacionDolar || cotizacion)}</Typography>
                       </Box>
                       <Divider sx={{ my: 2 }} />
                     </Box>
@@ -366,8 +369,8 @@ const Guardados = ({ onMenuToggle }) => {
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="h6" sx={{ fontWeight: 700 }}>TOTAL</Typography>
                     <Box sx={{ textAlign: 'right' }}>
-                      <Typography variant="h5" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatCurrency(dialogDetalle.total)}</Typography>
-                      <Typography variant="body2" sx={{ color: '#9e9e9e' }}>{formatARS(dialogDetalle.total, dialogDetalle.cotizacionDolar || cotizacion)}</Typography>
+                      <Typography variant="h5" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(dialogDetalle.total, dialogDetalle.cotizacionDolar || cotizacion)}</Typography>
+                      <Typography variant="body2" sx={{ color: '#9e9e9e' }}>{formatCurrency(dialogDetalle.total)}</Typography>
                     </Box>
                   </Box>
                 </Grid>
@@ -381,10 +384,28 @@ const Guardados = ({ onMenuToggle }) => {
                     {dialogDetalle.cliente?.telefono && <Typography variant="body2" sx={{ mb: 0.5 }}><strong>Teléfono:</strong> {dialogDetalle.cliente.telefono}</Typography>}
                     {dialogDetalle.cliente?.notas && <Typography variant="body2" sx={{ mt: 1 }}><strong>Notas:</strong> {dialogDetalle.cliente.notas}</Typography>}
                   </Paper>
-                  {dialogDetalle.metodoPago && (
+                  {(dialogDetalle.metodosPago?.length > 0 || dialogDetalle.metodoPago) && (
                     <Paper sx={{ p: 2, bgcolor: '#FAFAFA', mb: 2 }}>
-                      <Typography variant="subtitle2" sx={{ color: '#757575', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.75rem', mb: 1 }}>Forma de Pago</Typography>
-                      <Typography variant="body1" sx={{ fontWeight: 600 }}>{dialogDetalle.metodoPago.nombre}</Typography>
+                      <Typography variant="subtitle2" sx={{ color: '#757575', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.75rem', mb: 1 }}>Formas de Pago</Typography>
+                      {(dialogDetalle.metodosPago || [dialogDetalle.metodoPago].filter(Boolean)).map((mp, i) => (
+                        <Box key={i} sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
+                          <Typography variant="body2" sx={{ fontWeight: 600 }}>{mp.nombre}</Typography>
+                          {mp.total && <Typography variant="body2" sx={{ fontWeight: 600, color: '#0066CC' }}>{formatARS(mp.total, dialogDetalle.cotizacionDolar || cotizacion)}</Typography>}
+                        </Box>
+                      ))}
+                    </Paper>
+                  )}
+                  {dialogDetalle.cotizaciones?.length > 0 && (
+                    <Paper sx={{ p: 2, bgcolor: '#FAFAFA', mb: 2 }}>
+                      <Typography variant="subtitle2" sx={{ color: '#757575', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.75rem', mb: 1 }}>Cotizaciones ({dialogDetalle.cotizaciones.length})</Typography>
+                      {dialogDetalle.cotizaciones.map((c, i) => (
+                        <Box key={i} sx={{ mb: 0.5, pb: 0.5, borderBottom: '1px solid #eee' }}>
+                          <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem' }}>{c.plan.nombre} — {c.periodoLabel}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(c.total, dialogDetalle.cotizacionDolar || cotizacion)}</Typography>
+                          </Box>
+                        </Box>
+                      ))}
                     </Paper>
                   )}
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
