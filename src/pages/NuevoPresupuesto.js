@@ -12,7 +12,7 @@ import {
   Divider, Alert, IconButton, MenuItem, Select, FormControl,
   InputLabel, Stepper, Step, StepButton, useMediaQuery, useTheme,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  InputAdornment, Dialog, DialogTitle, DialogContent, DialogActions,
+  InputAdornment,
   Badge
 } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
@@ -23,7 +23,6 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import MenuIcon from '@mui/icons-material/Menu';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import EmailIcon from '@mui/icons-material/Email';
-import TableChartIcon from '@mui/icons-material/TableChart';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { useAuth } from '../contexts/AuthContext';
@@ -51,7 +50,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
   const [error, setError] = useState(null);
   const [guardado, setGuardado] = useState(false);
   const [cotizacion, setCotizacion] = useState(1200);
-  const [matrixOpen, setMatrixOpen] = useState(false);
+  // matrixOpen removed — table is now inline
 
   const [planSeleccionado, setPlanSeleccionado] = useState(null);
   const [periodo, setPeriodo] = useState('mensual');
@@ -290,80 +289,64 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
   const planesActivos = config.planes.filter(p => p.activo);
   const periodoLabel = PERIODOS.find(p => p.key === periodo)?.label || periodo;
 
-  // ===== Payment Matrix Modal =====
-  const PaymentMatrixModal = () => {
+  // ===== Payment Matrix (inline, no modal) =====
+  const PaymentMatrixInline = () => {
     if (!planActual || !config) return null;
     const allMethods = (config.metodosPago || []).filter(m => m.activo);
     return (
-      <Dialog open={matrixOpen} onClose={() => setMatrixOpen(false)} maxWidth="md" fullWidth>
-        <DialogTitle sx={{ py: 1.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Box>
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>Tabla de Pagos</Typography>
-            <Typography variant="caption" color="text.secondary">{planActual.nombre} · Cotización ${cotizacion}</Typography>
-          </Box>
-          <Button size="small" onClick={() => setMatrixOpen(false)}>✕</Button>
-        </DialogTitle>
-        <DialogContent sx={{ px: 1.5, pb: 1.5, pt: 0 }}>
-          <Table size="small" sx={{ '& td, & th': { px: 0.8, py: 0.5, fontSize: '0.75rem' } }}>
-            <TableHead>
-              <TableRow sx={{ bgcolor: '#f5f5f5' }}>
-                <TableCell sx={{ fontWeight: 700, width: '28%' }}>Forma de Pago</TableCell>
-                {PERIODOS.map(p => (
-                  <TableCell key={p.key} align="center" sx={{ fontWeight: 700, color: periodo === p.key ? '#0066CC' : 'inherit', borderBottom: periodo === p.key ? '2px solid #0066CC' : undefined }}>
-                    {p.short || p.label}
-                  </TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {allMethods.map(mp => (
-                <TableRow key={mp.id} hover sx={{ '&:nth-of-type(even)': { bgcolor: '#fafafa' } }}>
-                  <TableCell sx={{ fontWeight: 600 }}>{mp.nombre}</TableCell>
-                  {PERIODOS.map(p => {
-                    const info = mp.periodos[p.key];
-                    if (!info?.disponible) return <TableCell key={p.key} align="center" sx={{ color: '#ccc' }}>—</TableCell>;
-                    const sub = getSubtotalForPeriod(p.key);
-                    const pct = info.porcentaje || 0;
-                    let final$ = sub + sub * (pct / 100);
-                    if (descuentoSeleccionado) {
-                      const desc = config.descuentos.find(d => d.id === descuentoSeleccionado);
-                      if (desc) final$ -= final$ * (desc.porcentaje / 100);
-                    }
-                    const isActive = periodo === p.key;
-                    return (
-                      <TableCell key={p.key} align="center" sx={{ bgcolor: isActive ? '#e3f2fd' : 'inherit' }}>
-                        <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.78rem', lineHeight: 1.2 }}>
-                          {formatARS(final$, cotizacion)}
-                        </Typography>
-                        {pct !== 0 && (
-                          <Typography variant="caption" sx={{ fontSize: '0.6rem', color: pct < 0 ? '#2E7D32' : '#E65100', display: 'block', lineHeight: 1 }}>
-                            {pct > 0 ? '+' : ''}{pct}%
-                          </Typography>
-                        )}
-                      </TableCell>
-                    );
-                  })}
-                </TableRow>
+      <Paper sx={{ mb: 1.5, overflow: 'hidden' }} elevation={0} variant="outlined">
+        <Box sx={{ px: 1.2, py: 0.8, bgcolor: '#f8f9fa', borderBottom: '1px solid #e0e0e0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.78rem', textTransform: 'uppercase', color: '#555' }}>
+            Tabla de Pagos
+          </Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>
+            Cotización ${cotizacion}
+          </Typography>
+        </Box>
+        <Table size="small" sx={{ '& td, & th': { px: 0.6, py: 0.35, fontSize: '0.7rem' } }}>
+          <TableHead>
+            <TableRow sx={{ bgcolor: '#fafafa' }}>
+              <TableCell sx={{ fontWeight: 700, fontSize: '0.68rem' }}>Forma de Pago</TableCell>
+              {PERIODOS.map(p => (
+                <TableCell key={p.key} align="center" sx={{ fontWeight: 700, fontSize: '0.68rem', color: periodo === p.key ? '#0066CC' : '#888', borderBottom: periodo === p.key ? '2px solid #0066CC' : undefined }}>
+                  {p.short || p.label}
+                </TableCell>
               ))}
-              <TableRow sx={{ bgcolor: '#e8f4fd' }}>
-                <TableCell sx={{ fontWeight: 700 }}>Subtotal (sin recargo)</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {allMethods.map(mp => (
+              <TableRow key={mp.id} sx={{ '&:nth-of-type(even)': { bgcolor: '#fafafa' } }}>
+                <TableCell sx={{ fontWeight: 600, fontSize: '0.68rem', whiteSpace: 'nowrap' }}>{mp.nombre}</TableCell>
                 {PERIODOS.map(p => {
-                  let sub = getSubtotalForPeriod(p.key);
+                  const info = mp.periodos[p.key];
+                  if (!info?.disponible) return <TableCell key={p.key} align="center" sx={{ color: '#ddd', fontSize: '0.68rem' }}>—</TableCell>;
+                  const sub = getSubtotalForPeriod(p.key);
+                  const pct = info.porcentaje || 0;
+                  let final$ = sub + sub * (pct / 100);
                   if (descuentoSeleccionado) {
                     const desc = config.descuentos.find(d => d.id === descuentoSeleccionado);
-                    if (desc) sub -= sub * (desc.porcentaje / 100);
+                    if (desc) final$ -= final$ * (desc.porcentaje / 100);
                   }
+                  const isActive = periodo === p.key;
                   return (
-                    <TableCell key={p.key} align="center" sx={{ fontWeight: 700, color: '#0066CC' }}>
-                      {formatARS(sub, cotizacion)}
+                    <TableCell key={p.key} align="center" sx={{ bgcolor: isActive ? '#e3f2fd' : 'inherit' }}>
+                      <Typography sx={{ fontWeight: 700, fontSize: '0.72rem', lineHeight: 1.1 }}>
+                        {formatARS(final$, cotizacion)}
+                      </Typography>
+                      {pct !== 0 && (
+                        <Typography sx={{ fontSize: '0.55rem', color: pct < 0 ? '#2E7D32' : '#E65100', lineHeight: 1 }}>
+                          {pct > 0 ? '+' : ''}{pct}%
+                        </Typography>
+                      )}
                     </TableCell>
                   );
                 })}
               </TableRow>
-            </TableBody>
-          </Table>
-        </DialogContent>
-      </Dialog>
+            ))}
+          </TableBody>
+        </Table>
+      </Paper>
     );
   };
 
@@ -519,13 +502,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                   </Box>
                 </>
               )}
-              <Box sx={{ ml: 'auto' }}>
-                <Button size="small" variant="outlined" startIcon={<TableChartIcon />}
-                  onClick={() => setMatrixOpen(true)}
-                  sx={{ fontSize: '0.7rem', textTransform: 'none' }}>
-                  Ver Tabla de Pagos
-                </Button>
-              </Box>
+              {/* Tabla de Pagos moved inline below */}
             </Paper>
 
             <Grid container spacing={1.5}>
@@ -604,6 +581,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
               {/* RIGHT: Payment + Discount + Total + Guardar cotización */}
               <Grid item xs={12} lg={4}>
                 <Box sx={{ position: { lg: 'sticky' }, top: { lg: 70 } }}>
+                  <PaymentMatrixInline />
                   <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5, fontSize: '0.8rem', textTransform: 'uppercase', color: '#555' }}>
                     Formas de Pago ({periodoLabel}) — seleccioná una o más
                   </Typography>
@@ -693,7 +671,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
               </Grid>
             </Grid>
 
-            <PaymentMatrixModal />
+            {/* Payment matrix is now inline in the right panel */}
           </Box>
         )}
 
