@@ -270,7 +270,8 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     const totalARS = formatARS(calculos.total, cotizacion);
     const msg = `Hola ${clienteData.nombre}, te envío el presupuesto de *${planNombre}* (${periodoLbl}):\n\nTotal: *${formatCurrency(calculos.total)}* (${totalARS})\n\nSaludos, ${user?.nombre || 'Boxer Gestión'}`;
     await generarPDF(getPDFData());
-    const tel = (clienteData.telefono || '').replace(/\D/g, '');
+    let tel = (clienteData.telefono || '').replace(/\D/g, '');
+    if (tel && !tel.startsWith('549')) tel = '549' + tel;
     window.open(tel ? `https://wa.me/${tel}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
   };
 
@@ -740,7 +741,8 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
               </Grid>
               <Grid item xs={12} sm={6}>
                 <TextField fullWidth label="Teléfono (opcional)" value={clienteData.telefono} size="small"
-                  helperText="Con código de país para WhatsApp, ej: 5491155551234"
+                  helperText="Sin 0 ni 15. Ej: 1155551234 — se agrega 549 automáticamente"
+                  InputProps={{ startAdornment: <InputAdornment position="start">+549</InputAdornment> }}
                   onChange={(e) => setClienteData({ ...clienteData, telefono: e.target.value })} />
               </Grid>
               <Grid item xs={12}>

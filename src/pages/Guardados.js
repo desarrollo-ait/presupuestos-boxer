@@ -92,7 +92,8 @@ const Guardados = ({ onMenuToggle }) => {
     const data = await getPDFDataFromPresupuesto(p);
     await generarPDF(data);
     // Abrir WhatsApp con mensaje
-    const tel = (p.cliente?.telefono || '').replace(/\D/g, '');
+    let tel = (p.cliente?.telefono || '').replace(/\D/g, '');
+    if (tel && !tel.startsWith('549')) tel = '549' + tel;
     const url = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
     window.open(url, '_blank');
   };
