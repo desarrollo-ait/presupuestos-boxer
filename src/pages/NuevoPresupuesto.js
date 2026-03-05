@@ -26,7 +26,7 @@ import EmailIcon from '@mui/icons-material/Email';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { useAuth } from '../contexts/AuthContext';
-import { getConfig, savePresupuesto, formatCurrency, formatARS, saveCotizacion } from '../services/storage';
+import { getConfig, savePresupuesto, formatARS, saveCotizacion } from '../services/storage';
 import { generarPDF } from '../services/pdfGenerator';
 
 const PERIODOS = [
@@ -267,7 +267,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     const planNombre = planActual?.nombre || cotizaciones[0]?.plan?.nombre || 'Plan';
     const periodoLbl = PERIODOS.find(p => p.key === periodo)?.label || periodo;
     const totalARS = formatARS(calculos.total, cotizacion);
-    const msg = `Hola ${clienteData.nombre}, te envío el presupuesto de *${planNombre}* (${periodoLbl}):\n\nTotal: *${formatCurrency(calculos.total)}* (${totalARS})\n\nSaludos, ${user?.nombre || 'Boxer Gestión'}`;
+    const msg = `Hola ${clienteData.nombre}, te envío el presupuesto de *${planNombre}* (${periodoLbl}):\n\nTotal: *${totalARS}*\n\nSaludos, ${user?.nombre || 'Boxer Gestión'}`;
     await generarPDF(getPDFData());
     let tel = (clienteData.telefono || '').replace(/\D/g, '');
     if (tel && !tel.startsWith('549')) tel = '549' + tel;
@@ -280,7 +280,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     const periodoLbl = PERIODOS.find(p => p.key === periodo)?.label || periodo;
     const totalARS = formatARS(calculos.total, cotizacion);
     const subject = `Presupuesto ${planNombre} - Boxer Gestión`;
-    const body = `Hola ${clienteData.nombre},\n\nTe envío el presupuesto de ${planNombre} (${periodoLbl}):\n\nTotal: ${formatCurrency(calculos.total)} (${totalARS})\n\nSaludos,\n${user?.nombre || 'Boxer Gestión'}`;
+    const body = `Hola ${clienteData.nombre},\n\nTe envío el presupuesto de ${planNombre} (${periodoLbl}):\n\nTotal: ${totalARS}\n\nSaludos,\n${user?.nombre || 'Boxer Gestión'}`;
     await generarPDF(getPDFData());
     window.open(`mailto:${clienteData.email || ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
   };
@@ -434,7 +434,6 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                           <Typography variant="h5" sx={{ fontWeight: 700 }}>{formatARS(plan.precioLista, cotizacion)}</Typography>
                           <Typography variant="caption" color="text.secondary">/mes</Typography>
                         </Box>
-                        <Typography variant="caption" sx={{ color: '#9e9e9e', fontSize: '0.7rem' }}>{formatCurrency(plan.precioLista)}</Typography>
                         <Box sx={{ mt: 1, display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                           <Chip label={`${periodoLabel}: ${formatARS(precioTotal, cotizacion)}`} size="small"
                             sx={{ bgcolor: plan.color + '15', color: plan.color, fontWeight: 600, height: 22, fontSize: '0.7rem' }} />
@@ -608,7 +607,6 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                             </Box>
                             <Box sx={{ textAlign: 'right' }}>
                               <Typography variant="body2" sx={{ fontWeight: 700, color: '#0066CC', fontSize: '0.82rem' }}>{formatARS(totalConPago, cotizacion)}</Typography>
-                              <Typography variant="caption" sx={{ color: '#9e9e9e', fontSize: '0.62rem' }}>{formatCurrency(totalConPago)}</Typography>
                             </Box>
                           </Box>
                         </Paper>
@@ -633,7 +631,6 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                       <Typography variant="body2" sx={{ fontWeight: 700 }}>TOTAL</Typography>
                       <Box sx={{ textAlign: 'right' }}>
                         <Typography variant="h5" sx={{ fontWeight: 800, color: '#0066CC', lineHeight: 1.1 }}>{formatARS(calculos.total, cotizacion)}</Typography>
-                        <Typography variant="caption" sx={{ color: '#777', fontSize: '0.7rem' }}>{formatCurrency(calculos.total)}</Typography>
                       </Box>
                     </Box>
                   </Paper>
@@ -722,7 +719,6 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                     </Box>
                     <Box sx={{ textAlign: 'right' }}>
                       <Typography variant="h6" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(c.total, cotizacion)}</Typography>
-                      <Typography variant="caption" sx={{ color: '#9e9e9e' }}>{formatCurrency(c.total)}</Typography>
                     </Box>
                   </Box>
                   <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.5 }}>
@@ -738,7 +734,6 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                           </Typography>
                           <Box sx={{ textAlign: 'right' }}>
                             <Typography variant="body2" sx={{ fontWeight: 600, color: '#0066CC' }}>{formatARS(mp.total, cotizacion)}</Typography>
-                            <Typography variant="caption" sx={{ color: '#9e9e9e', fontSize: '0.6rem' }}>{formatCurrency(mp.total)}</Typography>
                           </Box>
                         </Box>
                       ))}
@@ -756,7 +751,6 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                     </Box>
                     <Box sx={{ textAlign: 'right' }}>
                       <Typography variant="h5" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(calculos.total, cotizacion)}</Typography>
-                      <Typography variant="body2" sx={{ color: '#9e9e9e' }}>{formatCurrency(calculos.total)}</Typography>
                     </Box>
                   </Box>
                   <Divider sx={{ my: 1 }} />
@@ -779,7 +773,6 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                           </Typography>
                           <Box sx={{ textAlign: 'right' }}>
                             <Typography variant="body2" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(mp.total, cotizacion)}</Typography>
-                            <Typography variant="caption" sx={{ color: '#9e9e9e', fontSize: '0.65rem' }}>{formatCurrency(mp.total)}</Typography>
                           </Box>
                         </Box>
                       ))}

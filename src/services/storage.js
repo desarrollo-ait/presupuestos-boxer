@@ -401,6 +401,60 @@ export const deleteAdicional = async (id) => {
   return { success: true };
 };
 
+// =============== MÉTODOS DE PAGO ===============
+
+export const saveMetodoPago = async (metodo) => {
+  if (!isSupabaseConfigured) {
+    const config = getLocalConfig();
+    if (metodo.id) {
+      const idx = config.metodosPago.findIndex(m => m.id === metodo.id);
+      if (idx !== -1) config.metodosPago[idx] = { ...config.metodosPago[idx], ...metodo };
+    } else {
+      metodo.id = Math.max(...config.metodosPago.map(m => m.id), 0) + 1;
+      config.metodosPago.push(metodo);
+    }
+    return saveLocalConfig(config);
+  }
+  try {
+    const dbData = { nombre: metodo.nombre, activo: metodo.activo !== false };
+    let metodoId = metodo.id;
+    if (metodo.id) {
+      const { error } = await supabase.from('metodos_pago').update(dbData).eq('id', metodo.id);
+      if (error) return { success: false, error: error.message };
+    } else {
+      const { data, error } = await supabase.from('metodos_pago').insert(dbData).select().maybeSingle();
+      if (error) return { success: false, error: error.message };
+      metodoId = data.id;
+    }
+    // Upsert periodos
+    if (metodo.periodos) {
+      await supabase.from('metodo_pago_periodos').delete().eq('metodo_pago_id', metodoId);
+      const rows = Object.entries(metodo.periodos).map(([periodo, info]) => ({
+        metodo_pago_id: metodoId, periodo, disponible: info.disponible !== false, porcentaje: info.porcentaje || 0
+      }));
+      if (rows.length > 0) {
+        const { error: pErr } = await supabase.from('metodo_pago_periodos').insert(rows);
+        if (pErr) return { success: false, error: pErr.message };
+      }
+    }
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
+};
+
+export const deleteMetodoPago = async (id) => {
+  if (!isSupabaseConfigured) {
+    const config = getLocalConfig();
+    config.metodosPago = config.metodosPago.filter(m => m.id !== id);
+    return saveLocalConfig(config);
+  }
+  await supabase.from('metodo_pago_periodos').delete().eq('metodo_pago_id', id);
+  const { error } = await supabase.from('metodos_pago').delete().eq('id', id);
+  if (error) return { success: false, error: error.message };
+  return { success: true };
+};
+
 // =============== DESCUENTOS ===============
 
 export const getDescuentos = async () => {

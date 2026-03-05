@@ -20,7 +20,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import FilterListIcon from '@mui/icons-material/FilterList';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import EmailIcon from '@mui/icons-material/Email';
-import { getPresupuestos, deletePresupuesto, formatCurrency, formatARS, getConfig } from '../services/storage';
+import { getPresupuestos, deletePresupuesto, formatARS, getConfig } from '../services/storage';
 import { generarPDF } from '../services/pdfGenerator';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -90,7 +90,7 @@ const Guardados = ({ onMenuToggle }) => {
 
   const handleWhatsApp = async (p) => {
     const totalARS = formatARS(p.total, p.cotizacionDolar || cotizacion);
-    const msg = `Hola ${p.cliente?.nombre || ''}, te envío el presupuesto #${p.numero} de *${p.plan?.nombre}*:\n\nTotal: *${formatCurrency(p.total)}* (${totalARS})\n\nSaludos, Boxer Gestión`;
+    const msg = `Hola ${p.cliente?.nombre || ''}, te envío el presupuesto #${p.numero} de *${p.plan?.nombre}*:\n\nTotal: *${totalARS}*\n\nSaludos, Boxer Gestión`;
     // Descargar PDF primero
     const data = await getPDFDataFromPresupuesto(p);
     await generarPDF(data);
@@ -104,7 +104,7 @@ const Guardados = ({ onMenuToggle }) => {
   const handleEmail = async (p) => {
     const totalARS = formatARS(p.total, p.cotizacionDolar || cotizacion);
     const subject = `Presupuesto #${p.numero} - ${p.plan?.nombre} - Boxer Gestión`;
-    const body = `Hola ${p.cliente?.nombre || ''},\n\nTe envío el presupuesto #${p.numero} (${p.plan?.nombre}):\n\nTotal: ${formatCurrency(p.total)} (${totalARS})\n\nSaludos,\nBoxer Gestión`;
+    const body = `Hola ${p.cliente?.nombre || ''},\n\nTe envío el presupuesto #${p.numero} (${p.plan?.nombre}):\n\nTotal: ${totalARS}\n\nSaludos,\nBoxer Gestión`;
     // Descargar PDF primero
     const data = await getPDFDataFromPresupuesto(p);
     await generarPDF(data);
@@ -236,7 +236,6 @@ const Guardados = ({ onMenuToggle }) => {
                     <Typography variant="caption" color="text.secondary">{PERIODO_LABEL[p.plan?.periodo] || 'Mensual'}</Typography>
                     <Box sx={{ textAlign: 'right' }}>
                       <Typography variant="h6" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(p.total, p.cotizacionDolar || cotizacion)}</Typography>
-                      <Typography variant="caption" sx={{ color: '#9e9e9e' }}>{formatCurrency(p.total)}</Typography>
                     </Box>
                   </Box>
                 </CardContent>
@@ -279,7 +278,6 @@ const Guardados = ({ onMenuToggle }) => {
                     <TableCell><Chip label={PERIODO_LABEL[p.plan?.periodo] || 'Mensual'} size="small" variant="outlined" /></TableCell>
                     <TableCell align="right">
                       <Typography variant="body2" sx={{ fontWeight: 700 }}>{formatARS(p.total, p.cotizacionDolar || cotizacion)}</Typography>
-                      <Typography variant="caption" sx={{ color: '#9e9e9e', display: 'block' }}>{formatCurrency(p.total)}</Typography>
                     </TableCell>
                     <TableCell><Typography variant="body2">{p.creadoPor || '-'}</Typography></TableCell>
                     <TableCell align="center">
@@ -305,9 +303,6 @@ const Guardados = ({ onMenuToggle }) => {
             <Box sx={{ textAlign: 'right' }}>
               <Typography variant="body1" sx={{ fontWeight: 600 }}>
                 Total: {formatARS(presupuestosFiltrados.reduce((acc, p) => acc + (p.total || 0), 0), cotizacion)}
-              </Typography>
-              <Typography variant="caption" sx={{ color: '#9e9e9e' }}>
-                {formatCurrency(presupuestosFiltrados.reduce((acc, p) => acc + (p.total || 0), 0))}
               </Typography>
             </Box>
           </Paper>
@@ -444,9 +439,6 @@ const Guardados = ({ onMenuToggle }) => {
                                           <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.82rem', color: '#0066CC' }}>
                                             {formatARS(mpTotal, cDolar)}
                                           </Typography>
-                                          <Typography variant="caption" sx={{ color: '#bbb', fontSize: '0.62rem', display: 'block' }}>
-                                            {formatCurrency(mpTotal)}
-                                          </Typography>
                                         </TableCell>
                                         <TableCell align="right">
                                           {numCuotas > 0 ? (
@@ -481,7 +473,6 @@ const Guardados = ({ onMenuToggle }) => {
                               <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>Total</Typography>
                               <Box sx={{ textAlign: 'right' }}>
                                 <Typography variant="body1" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(opt.total, cDolar)}</Typography>
-                                <Typography variant="caption" sx={{ color: '#999' }}>{formatCurrency(opt.total)}</Typography>
                               </Box>
                             </Box>
                           )}

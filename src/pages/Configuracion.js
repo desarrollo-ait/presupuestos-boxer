@@ -12,14 +12,13 @@ import {
 import CategoryIcon from '@mui/icons-material/Category';
 import PaymentIcon from '@mui/icons-material/Payment';
 import DiscountIcon from '@mui/icons-material/LocalOffer';
-import BusinessIcon from '@mui/icons-material/Business';
 import MenuIcon from '@mui/icons-material/Menu';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import {
-  getConfig, saveDescuento, deleteDescuento, saveEmpresa, saveCotizacion, savePlan, formatCurrency
+  getConfig, saveDescuento, deleteDescuento, saveCotizacion, savePlan, formatCurrency, saveMetodoPago, deleteMetodoPago
 } from '../services/storage';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -37,6 +36,12 @@ const Configuracion = ({ onMenuToggle }) => {
   const [descuentoDialogOpen, setDescuentoDialogOpen] = useState(false);
   const [editandoDescuento, setEditandoDescuento] = useState(null);
   const [descuentoForm, setDescuentoForm] = useState({ nombre: '', porcentaje: '', activo: true });
+
+  const [metodoDialogOpen, setMetodoDialogOpen] = useState(false);
+  const [editandoMetodo, setEditandoMetodo] = useState(null);
+  const [metodoForm, setMetodoForm] = useState({ nombre: '', activo: true, periodos: { mensual: { disponible: true, porcentaje: 0 }, trimestral: { disponible: true, porcentaje: 0 }, semestral: { disponible: true, porcentaje: 0 }, anual: { disponible: true, porcentaje: 0 } } });
+
+  const defaultPeriodos = { mensual: { disponible: true, porcentaje: 0 }, trimestral: { disponible: true, porcentaje: 0 }, semestral: { disponible: true, porcentaje: 0 }, anual: { disponible: true, porcentaje: 0 } };
 
   const cargarDatos = async () => {
     const cfg = await getConfig();
@@ -68,10 +73,35 @@ const Configuracion = ({ onMenuToggle }) => {
     await cargarDatos();
   };
 
-  // ========== EMPRESA ==========
-  const handleGuardarEmpresa = async () => {
-    await saveEmpresa(config.empresa);
+  // ========== MÉTODOS DE PAGO ==========
+  const handleGuardarMetodo = async () => {
+    if (!metodoForm.nombre.trim()) { setError('El nombre es requerido'); return; }
+    const data = { ...metodoForm };
+    if (editandoMetodo) data.id = editandoMetodo.id;
+    const result = await saveMetodoPago(data);
+    if (!result.success) { setError('Error al guardar método: ' + result.error); return; }
+    await cargarDatos();
+    setMetodoDialogOpen(false);
+    setEditandoMetodo(null);
     showSuccess();
+  };
+
+  const handleEliminarMetodo = async (id) => {
+    if (!window.confirm('¿Eliminar este método de pago?')) return;
+    await deleteMetodoPago(id);
+    await cargarDatos();
+  };
+
+  const openEditMetodo = (mp) => {
+    setEditandoMetodo(mp);
+    setMetodoForm({ nombre: mp.nombre, activo: mp.activo, periodos: { ...defaultPeriodos, ...mp.periodos } });
+    setMetodoDialogOpen(true);
+  };
+
+  const openNewMetodo = () => {
+    setEditandoMetodo(null);
+    setMetodoForm({ nombre: '', activo: true, periodos: { ...defaultPeriodos } });
+    setMetodoDialogOpen(true);
   };
 
   if (!config) return null;
@@ -112,7 +142,6 @@ const Configuracion = ({ onMenuToggle }) => {
             <Tab icon={<CategoryIcon />} iconPosition="start" label={`Planes (${config.planes.length})`} />
             <Tab icon={<PaymentIcon />} iconPosition="start" label={`Métodos de Pago (${metodosPago.length})`} />
             <Tab icon={<DiscountIcon />} iconPosition="start" label={`Descuentos (${config.descuentos.length})`} />
-            <Tab icon={<BusinessIcon />} iconPosition="start" label="Empresa" />
           </Tabs>
         </Paper>
 
@@ -179,10 +208,33 @@ const Configuracion = ({ onMenuToggle }) => {
         {/* ===== TAB 1: MÉTODOS DE PAGO ===== */}
         {tab === 1 && (
           <>
-            <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>Métodos de Pago</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-              Cada método tiene descuentos o recargos según el período de facturación. Los valores negativos son descuentos, los positivos son recargos.
-            </Typography>
+            {/* Cotización dólar */}
+            <Paper sx={{ p: 2, mb: 3, bgcolor: '#FFF8E1', border: '1px solid #FFE082' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>Cotización Dólar:</Typography>
+                <TextField size="small" type="number" value={config.cotizacionDolar || ''}
+                  onChange={e => setConfig({ ...config, cotizacionDolar: parseFloat(e.target.value) || 0 })}
+                  disabled={readOnly} sx={{ width: 150 }}
+                  InputProps={{ startAdornment: <InputAdornment position="start">$</InputAdornment>, endAdornment: <InputAdornment position="end">ARS/USD</InputAdornment> }}
+                />
+                {isAdmin && (
+                  <Button size="small" variant="contained" sx={{ bgcolor: '#F9A825', '&:hover': { bgcolor: '#F57F17' } }}
+                    onClick={async () => { await saveCotizacion(config.cotizacionDolar); showSuccess(); }}>
+                    Guardar
+                  </Button>
+                )}
+              </Box>
+            </Paper>
+
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+              <Box>
+                <Typography variant="h6" sx={{ fontWeight: 600 }}>Métodos de Pago</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Valores negativos = descuento, positivos = recargo.
+                </Typography>
+              </Box>
+              {isAdmin && <Button variant="contained" startIcon={<AddIcon />} onClick={openNewMetodo}>Nuevo Método</Button>}
+            </Box>
             <TableContainer component={Paper}>
               <Table size={isMobile ? 'small' : 'medium'}>
                 <TableHead>
@@ -193,6 +245,7 @@ const Configuracion = ({ onMenuToggle }) => {
                     <TableCell sx={{ fontWeight: 600 }} align="center">Semestral</TableCell>
                     <TableCell sx={{ fontWeight: 600 }} align="center">Anual</TableCell>
                     <TableCell sx={{ fontWeight: 600 }}>Estado</TableCell>
+                    {isAdmin && <TableCell sx={{ fontWeight: 600 }} align="center">Acciones</TableCell>}
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -225,6 +278,12 @@ const Configuracion = ({ onMenuToggle }) => {
                         <Chip label={mp.activo ? 'Activo' : 'Inactivo'} size="small"
                           sx={{ bgcolor: mp.activo ? '#E8F5E9' : '#F5F5F5', color: mp.activo ? '#2E7D32' : '#757575' }} />
                       </TableCell>
+                      {isAdmin && (
+                        <TableCell align="center">
+                          <IconButton size="small" onClick={() => openEditMetodo(mp)} title="Editar"><PaymentIcon fontSize="small" /></IconButton>
+                          <IconButton size="small" color="error" onClick={() => handleEliminarMetodo(mp.id)} title="Eliminar"><DeleteIcon fontSize="small" /></IconButton>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -290,75 +349,6 @@ const Configuracion = ({ onMenuToggle }) => {
           </>
         )}
 
-        {/* ===== TAB 3: EMPRESA ===== */}
-        {tab === 3 && (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            {/* Cotización dólar */}
-            <Paper sx={{ p: 3, bgcolor: '#FFF8E1', border: '1px solid #FFE082' }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>Cotización Dólar / Pesos</Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                Esta cotización se usa para mostrar los precios en pesos argentinos en todo el sistema.
-              </Typography>
-              <TextField sx={{ maxWidth: 300 }} type="number" label="Cotización USD/ARS"
-                value={config.cotizacionDolar || ''}
-                onChange={e => setConfig({ ...config, cotizacionDolar: parseFloat(e.target.value) || 0 })}
-                disabled={readOnly}
-                InputProps={{
-                  startAdornment: <InputAdornment position="start">$</InputAdornment>,
-                  endAdornment: <InputAdornment position="end">ARS por 1 USD</InputAdornment>
-                }}
-              />
-              {isAdmin && (
-                <Box sx={{ mt: 2 }}>
-                  <Button variant="contained" sx={{ bgcolor: '#F9A825', '&:hover': { bgcolor: '#F57F17' } }}
-                    onClick={async () => { await saveCotizacion(config.cotizacionDolar); showSuccess(); }}>
-                    Guardar Cotización
-                  </Button>
-                </Box>
-              )}
-            </Paper>
-
-            {/* Datos empresa */}
-            <Paper sx={{ p: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>Datos de la Empresa</Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-                Estos datos se incluirán en los PDFs generados
-              </Typography>
-              <Grid container spacing={2}>
-                <Grid item xs={12} sm={6}>
-                  <TextField fullWidth label="Nombre de la empresa" value={config.empresa?.nombre || ''}
-                    onChange={e => setConfig({ ...config, empresa: { ...config.empresa, nombre: e.target.value } })}
-                    disabled={readOnly} />
-                </Grid>
-                <Grid item xs={12} sm={6}>
-                  <TextField fullWidth label="CUIT" value={config.empresa?.cuit || ''}
-                    onChange={e => setConfig({ ...config, empresa: { ...config.empresa, cuit: e.target.value } })}
-                    disabled={readOnly} />
-                </Grid>
-                <Grid item xs={12}>
-                  <TextField fullWidth label="Dirección" value={config.empresa?.direccion || ''}
-                    onChange={e => setConfig({ ...config, empresa: { ...config.empresa, direccion: e.target.value } })}
-                    disabled={readOnly} />
-                </Grid>
-                <Grid item xs={12} sm={6}>
-                  <TextField fullWidth label="Teléfono" value={config.empresa?.telefono || ''}
-                    onChange={e => setConfig({ ...config, empresa: { ...config.empresa, telefono: e.target.value } })}
-                    disabled={readOnly} />
-                </Grid>
-                <Grid item xs={12} sm={6}>
-                  <TextField fullWidth label="Email" value={config.empresa?.email || ''}
-                    onChange={e => setConfig({ ...config, empresa: { ...config.empresa, email: e.target.value } })}
-                    disabled={readOnly} />
-                </Grid>
-              </Grid>
-              {isAdmin && (
-                <Box sx={{ mt: 3 }}>
-                  <Button variant="contained" onClick={handleGuardarEmpresa}>Guardar Datos</Button>
-                </Box>
-              )}
-            </Paper>
-          </Box>
-        )}
       </Container>
 
       {/* ===== DIALOG: DETALLE/EDITAR PLAN ===== */}
@@ -458,6 +448,42 @@ const Configuracion = ({ onMenuToggle }) => {
             </DialogActions>
           </>
         )}
+      </Dialog>
+
+      {/* ===== DIALOG: MÉTODO DE PAGO ===== */}
+      <Dialog open={metodoDialogOpen} onClose={() => setMetodoDialogOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>{editandoMetodo ? 'Editar Método de Pago' : 'Nuevo Método de Pago'}</DialogTitle>
+        <DialogContent>
+          <Box sx={{ pt: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <TextField fullWidth label="Nombre" value={metodoForm.nombre}
+              onChange={e => setMetodoForm({ ...metodoForm, nombre: e.target.value })} />
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Switch checked={metodoForm.activo} onChange={e => setMetodoForm({ ...metodoForm, activo: e.target.checked })} />
+              <Typography variant="body2">{metodoForm.activo ? 'Activo' : 'Inactivo'}</Typography>
+            </Box>
+            <Divider />
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#555' }}>Porcentaje por período</Typography>
+            <Typography variant="caption" color="text.secondary">Negativo = descuento, positivo = recargo. Desmarcar = no disponible.</Typography>
+            {['mensual', 'trimestral', 'semestral', 'anual'].map(per => {
+              const info = metodoForm.periodos[per] || { disponible: false, porcentaje: 0 };
+              return (
+                <Box key={per} sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                  <Switch checked={info.disponible} size="small"
+                    onChange={e => setMetodoForm({ ...metodoForm, periodos: { ...metodoForm.periodos, [per]: { ...info, disponible: e.target.checked } } })} />
+                  <Typography variant="body2" sx={{ width: 80, fontWeight: 600, textTransform: 'capitalize' }}>{per}</Typography>
+                  <TextField size="small" type="number" value={info.porcentaje || ''} disabled={!info.disponible}
+                    onChange={e => setMetodoForm({ ...metodoForm, periodos: { ...metodoForm.periodos, [per]: { ...info, porcentaje: parseFloat(e.target.value) || 0 } } })}
+                    sx={{ width: 100 }}
+                    InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }} />
+                </Box>
+              );
+            })}
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setMetodoDialogOpen(false)}>Cancelar</Button>
+          <Button variant="contained" onClick={handleGuardarMetodo}>Guardar</Button>
+        </DialogActions>
       </Dialog>
 
       {/* ===== DIALOG: DESCUENTO ===== */}

@@ -6,7 +6,6 @@
 import jsPDF from 'jspdf';
 
 // ===== Helpers =====
-const fmtUSD = (amount) => 'USD ' + new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(amount || 0);
 const fmtARS = (amount, cotiz) => '$ ' + new Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format((amount || 0) * (cotiz || 1));
 const BLUE = [24, 24, 27];       // #18181b near-black
 const ACCENT = [0, 102, 204];    // #0066CC
@@ -157,14 +156,6 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
         doc.text('\u2014', rightX, y + 3, { align: 'right' });
       }
 
-      // USD subtitle
-      doc.setFontSize(6.5);
-      doc.setTextColor(...GRAY);
-      doc.text(fmtUSD(totalConPago), margin + contentW * 0.48, y + 7);
-      if (numCuotas > 0) {
-        doc.text(fmtUSD(valorCuota), margin + contentW * 0.70, y + 7);
-      }
-
       y += 10;
       drawLine(doc, margin, y, rightX, [230, 230, 230]);
       y += 2;
@@ -175,10 +166,6 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
     doc.setFontSize(10);
     doc.setTextColor(...ACCENT);
     doc.text(`Total: ${fmtARS(total, cotiz)}`, margin, y);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(...GRAY);
-    doc.text(fmtUSD(total), margin + 60, y);
     y += 7;
   }
 
