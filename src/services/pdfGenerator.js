@@ -54,28 +54,28 @@ const GARANTIA_EXITO = {
 // Render rich description blocks
 const renderDescriptionBlocks = (doc, blocks, margin, contentW, y) => {
   blocks.forEach(block => {
-    y = checkPage(doc, y, 12);
+    y = checkPage(doc, y, 16);
     if (block.bold) {
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
-      doc.setTextColor(...BLUE);
+      doc.setFontSize(10);
+      doc.setTextColor(...ACCENT);
       const lines = doc.splitTextToSize(block.bold, contentW);
       doc.text(lines, margin, y);
-      y += lines.length * 3.5 + 1.5;
+      y += lines.length * 4.5 + 2;
     } else if (block.bullet) {
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7);
+      doc.setFontSize(9);
       doc.setTextColor(...BLUE);
-      const lines = doc.splitTextToSize('•  ' + block.bullet, contentW - 3);
-      doc.text(lines, margin + 2, y);
-      y += lines.length * 3.2 + 1;
+      const lines = doc.splitTextToSize('•  ' + block.bullet, contentW - 5);
+      doc.text(lines, margin + 3, y);
+      y += lines.length * 4 + 1.5;
     } else if (block.text) {
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7);
-      doc.setTextColor(...GRAY);
+      doc.setFontSize(9);
+      doc.setTextColor(80, 80, 80);
       const lines = doc.splitTextToSize(block.text, contentW);
       doc.text(lines, margin, y);
-      y += lines.length * 3.2 + 2;
+      y += lines.length * 4 + 2.5;
     }
   });
   return y;
