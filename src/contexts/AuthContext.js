@@ -74,23 +74,29 @@ export const AuthProvider = ({ children }) => {
       const storedAuth = getStoredAuth();
       if (storedAuth && storedAuth.user) {
         if (isSupabaseConfigured) {
-          try {
-            const { data } = await supabase
-              .from('usuarios')
-              .select('id, username, nombre, role, activo')
-              .eq('id', storedAuth.user.id)
-              .eq('activo', true)
-              .single();
-            if (data) {
-              setUser(data);
-              setIsAuthenticated(true);
-              saveAuth({ user: data });
-            } else {
-              clearAuth();
-            }
-          } catch {
+          // Hardcoded admin (id=0) doesn't exist in DB
+          if (storedAuth.user.id === 0 || storedAuth.user.id === HARDCODED_ADMIN.id) {
             setUser(storedAuth.user);
             setIsAuthenticated(true);
+          } else {
+            try {
+              const { data } = await supabase
+                .from('usuarios')
+                .select('id, username, nombre, role, activo')
+                .eq('id', storedAuth.user.id)
+                .eq('activo', true)
+                .maybeSingle();
+              if (data) {
+                setUser(data);
+                setIsAuthenticated(true);
+                saveAuth({ user: data });
+              } else {
+                clearAuth();
+              }
+            } catch {
+              setUser(storedAuth.user);
+              setIsAuthenticated(true);
+            }
           }
         } else {
           // Modo local: verificar que el usuario exista
@@ -144,7 +150,7 @@ export const AuthProvider = ({ children }) => {
         .eq('username', username.toLowerCase())
         .eq('password_hash', password)
         .eq('activo', true)
-        .single();
+        .maybeSingle();
 
       if (error || !data) {
         return { success: false, error: 'Usuario o contraseña incorrectos' };
@@ -183,12 +189,13 @@ export const AuthProvider = ({ children }) => {
 
     try {
       const { data: existing } = await supabase
-        .from('usuarios').select('id').eq('username', newUser.username.toLowerCase()).single();
+        .from('usuarios').select('id').eq('username', newUser.username.toLowerCase()).maybeSingle();
       if (existing) return { success: false, error: 'El nombre de usuario ya existe' };
 
+      const dbRole = (newUser.role === 'vendedor' || newUser.role === 'usuario') ? 'usuario' : newUser.role || 'usuario';
       const { data, error } = await supabase
         .from('usuarios')
-        .insert({ username: newUser.username.toLowerCase(), password_hash: newUser.password, nombre: newUser.nombre, role: newUser.role || 'usuario', activo: true })
+        .insert({ username: newUser.username.toLowerCase(), password_hash: newUser.password, nombre: newUser.nombre, role: dbRole, activo: true })
         .select().single();
       if (error) return { success: false, error: error.message };
       return { success: true, user: data };
@@ -222,12 +229,12 @@ export const AuthProvider = ({ children }) => {
       const dbUpdates = {};
       if (updates.username) dbUpdates.username = updates.username.toLowerCase();
       if (updates.nombre) dbUpdates.nombre = updates.nombre;
-      if (updates.role) dbUpdates.role = updates.role;
+      if (updates.role) dbUpdates.role = (updates.role === 'vendedor') ? 'usuario' : updates.role;
       if (updates.password) dbUpdates.password_hash = updates.password;
 
       if (dbUpdates.username) {
         const { data: existing } = await supabase
-          .from('usuarios').select('id').eq('username', dbUpdates.username).neq('id', userId).single();
+          .from('usuarios').select('id').eq('username', dbUpdates.username).neq('id', userId).maybeSingle();
         if (existing) return { success: false, error: 'El nombre de usuario ya existe' };
       }
 
@@ -265,7 +272,7 @@ export const AuthProvider = ({ children }) => {
 
     try {
       const { data: admins } = await supabase.from('usuarios').select('id').eq('role', 'admin').eq('activo', true);
-      const { data: userToDelete } = await supabase.from('usuarios').select('role').eq('id', userId).single();
+      const { data: userToDelete } = await supabase.from('usuarios').select('role').eq('id', userId).maybeSingle();
       if (userToDelete?.role === 'admin' && admins && admins.length <= 1) {
         return { success: false, error: 'Debe haber al menos un administrador' };
       }

@@ -246,7 +246,7 @@ export const getConfig = async () => {
       supabase.from('metodos_pago').select('*').order('id'),
       supabase.from('metodo_pago_periodos').select('*'),
       supabase.from('descuentos').select('*').order('id'),
-      supabase.from('empresa').select('*').limit(1).single()
+      supabase.from('empresa').select('*').limit(1).maybeSingle()
     ]);
 
     const modulosByPlan = {};
@@ -448,7 +448,7 @@ export const deleteDescuento = async (id) => {
 
 export const getEmpresa = async () => {
   if (!isSupabaseConfigured) return getLocalConfig().empresa;
-  const { data, error } = await supabase.from('empresa').select('*').limit(1).single();
+  const { data, error } = await supabase.from('empresa').select('*').limit(1).maybeSingle();
   if (error) { console.error('Error empresa:', error); return DEFAULT_CONFIG.empresa; }
   return data;
 };
@@ -460,7 +460,7 @@ export const saveEmpresa = async (empresa) => {
     return saveLocalConfig(config);
   }
   const dbData = { nombre: empresa.nombre || '', cuit: empresa.cuit || '', direccion: empresa.direccion || '', telefono: empresa.telefono || '', email: empresa.email || '', logo: empresa.logo || '' };
-  const { data: existing } = await supabase.from('empresa').select('id').limit(1).single();
+  const { data: existing } = await supabase.from('empresa').select('id').limit(1).maybeSingle();
   if (existing) {
     const { error } = await supabase.from('empresa').update(dbData).eq('id', existing.id);
     if (error) return { success: false, error: error.message };
@@ -557,7 +557,7 @@ export const getPresupuestoById = async (id) => {
   if (!isSupabaseConfigured) {
     return getLocalPresupuestos().find(p => p.id === parseInt(id)) || null;
   }
-  const { data, error } = await supabase.from('presupuestos').select('*').eq('id', id).single();
+  const { data, error } = await supabase.from('presupuestos').select('*').eq('id', id).maybeSingle();
   if (error) return null;
   return mapPresupuestoFromDB(data);
 };
@@ -590,7 +590,7 @@ export const saveCotizacion = async (cotizacion) => {
     return saveLocalConfig(config);
   }
   try {
-    const { data: existing } = await supabase.from('empresa').select('id').limit(1).single();
+    const { data: existing } = await supabase.from('empresa').select('id').limit(1).maybeSingle();
     if (existing) {
       await supabase.from('empresa').update({ cotizacion_dolar: cotizacion }).eq('id', existing.id);
     }
