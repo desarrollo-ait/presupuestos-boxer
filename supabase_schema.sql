@@ -300,16 +300,53 @@ ALTER TABLE descuentos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE empresa ENABLE ROW LEVEL SECURITY;
 ALTER TABLE presupuestos ENABLE ROW LEVEL SECURITY;
 
--- Políticas: acceso completo con anon key (auth manejada a nivel app)
-CREATE POLICY "all_usuarios" ON usuarios FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "all_planes" ON planes FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "all_plan_modulos" ON plan_modulos FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "all_plan_prov" ON plan_proveedores_opciones FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "all_metodos" ON metodos_pago FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "all_metodo_per" ON metodo_pago_periodos FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "all_descuentos" ON descuentos FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "all_empresa" ON empresa FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "all_presupuestos" ON presupuestos FOR ALL USING (true) WITH CHECK (true);
+-- Políticas: acceso completo para rol anon (auth manejada a nivel app)
+-- Cada tabla necesita policies separadas por operación para el rol anon
+
+CREATE POLICY "anon_select_usuarios" ON usuarios FOR SELECT TO anon USING (true);
+CREATE POLICY "anon_insert_usuarios" ON usuarios FOR INSERT TO anon WITH CHECK (true);
+CREATE POLICY "anon_update_usuarios" ON usuarios FOR UPDATE TO anon USING (true) WITH CHECK (true);
+CREATE POLICY "anon_delete_usuarios" ON usuarios FOR DELETE TO anon USING (true);
+
+CREATE POLICY "anon_select_planes" ON planes FOR SELECT TO anon USING (true);
+CREATE POLICY "anon_insert_planes" ON planes FOR INSERT TO anon WITH CHECK (true);
+CREATE POLICY "anon_update_planes" ON planes FOR UPDATE TO anon USING (true) WITH CHECK (true);
+CREATE POLICY "anon_delete_planes" ON planes FOR DELETE TO anon USING (true);
+
+CREATE POLICY "anon_select_plan_modulos" ON plan_modulos FOR SELECT TO anon USING (true);
+CREATE POLICY "anon_insert_plan_modulos" ON plan_modulos FOR INSERT TO anon WITH CHECK (true);
+CREATE POLICY "anon_update_plan_modulos" ON plan_modulos FOR UPDATE TO anon USING (true) WITH CHECK (true);
+CREATE POLICY "anon_delete_plan_modulos" ON plan_modulos FOR DELETE TO anon USING (true);
+
+CREATE POLICY "anon_select_plan_prov" ON plan_proveedores_opciones FOR SELECT TO anon USING (true);
+CREATE POLICY "anon_insert_plan_prov" ON plan_proveedores_opciones FOR INSERT TO anon WITH CHECK (true);
+CREATE POLICY "anon_update_plan_prov" ON plan_proveedores_opciones FOR UPDATE TO anon USING (true) WITH CHECK (true);
+CREATE POLICY "anon_delete_plan_prov" ON plan_proveedores_opciones FOR DELETE TO anon USING (true);
+
+CREATE POLICY "anon_select_metodos" ON metodos_pago FOR SELECT TO anon USING (true);
+CREATE POLICY "anon_insert_metodos" ON metodos_pago FOR INSERT TO anon WITH CHECK (true);
+CREATE POLICY "anon_update_metodos" ON metodos_pago FOR UPDATE TO anon USING (true) WITH CHECK (true);
+CREATE POLICY "anon_delete_metodos" ON metodos_pago FOR DELETE TO anon USING (true);
+
+CREATE POLICY "anon_select_metodo_per" ON metodo_pago_periodos FOR SELECT TO anon USING (true);
+CREATE POLICY "anon_insert_metodo_per" ON metodo_pago_periodos FOR INSERT TO anon WITH CHECK (true);
+CREATE POLICY "anon_update_metodo_per" ON metodo_pago_periodos FOR UPDATE TO anon USING (true) WITH CHECK (true);
+CREATE POLICY "anon_delete_metodo_per" ON metodo_pago_periodos FOR DELETE TO anon USING (true);
+
+CREATE POLICY "anon_select_descuentos" ON descuentos FOR SELECT TO anon USING (true);
+CREATE POLICY "anon_insert_descuentos" ON descuentos FOR INSERT TO anon WITH CHECK (true);
+CREATE POLICY "anon_update_descuentos" ON descuentos FOR UPDATE TO anon USING (true) WITH CHECK (true);
+CREATE POLICY "anon_delete_descuentos" ON descuentos FOR DELETE TO anon USING (true);
+
+CREATE POLICY "anon_select_empresa" ON empresa FOR SELECT TO anon USING (true);
+CREATE POLICY "anon_insert_empresa" ON empresa FOR INSERT TO anon WITH CHECK (true);
+CREATE POLICY "anon_update_empresa" ON empresa FOR UPDATE TO anon USING (true) WITH CHECK (true);
+CREATE POLICY "anon_delete_empresa" ON empresa FOR DELETE TO anon USING (true);
+
+CREATE POLICY "anon_select_presupuestos" ON presupuestos FOR SELECT TO anon USING (true);
+CREATE POLICY "anon_insert_presupuestos" ON presupuestos FOR INSERT TO anon WITH CHECK (true);
+CREATE POLICY "anon_update_presupuestos" ON presupuestos FOR UPDATE TO anon USING (true) WITH CHECK (true);
+CREATE POLICY "anon_delete_presupuestos" ON presupuestos FOR DELETE TO anon USING (true);
 
 -- =============================================
 -- TRIGGERS: updated_at automático
