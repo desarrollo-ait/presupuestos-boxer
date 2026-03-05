@@ -9,9 +9,9 @@ import {
   Container, Box, Typography, Paper, Button, TextField, Grid,
   Card, CardContent, CardActions, Chip, Checkbox,
   Divider, Alert, IconButton, MenuItem, Select, FormControl,
-  InputLabel, Stepper, Step, StepLabel, useMediaQuery, useTheme,
+  InputLabel, Stepper, Step, StepButton, useMediaQuery, useTheme,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Radio
+  Radio, InputAdornment
 } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
@@ -19,8 +19,10 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import MenuIcon from '@mui/icons-material/Menu';
+import WhatsAppIcon from '@mui/icons-material/WhatsApp';
+import EmailIcon from '@mui/icons-material/Email';
 import { useAuth } from '../contexts/AuthContext';
-import { getConfig, savePresupuesto, formatCurrency } from '../services/storage';
+import { getConfig, savePresupuesto, formatCurrency, formatARS, saveCotizacion } from '../services/storage';
 import { generarPDF } from '../services/pdfGenerator';
 
 const PERIODOS = [
@@ -32,6 +34,15 @@ const PERIODOS = [
 
 const steps = ['Plan y Período', 'Módulos', 'Forma de Pago', 'Cliente', 'Resumen'];
 
+const PrecioConARS = ({ usd, cotizacion, variant = 'body2', fontWeight = 500, color }) => (
+  <Box sx={{ textAlign: 'right' }}>
+    <Typography variant={variant} sx={{ fontWeight, color }}>{formatCurrency(usd)}</Typography>
+    <Typography variant="caption" sx={{ color: '#9e9e9e', fontSize: '0.7rem', display: 'block', lineHeight: 1.1 }}>
+      {formatARS(usd, cotizacion)}
+    </Typography>
+  </Box>
+);
+
 const NuevoPresupuesto = ({ onMenuToggle }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -39,9 +50,11 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   
   const [activeStep, setActiveStep] = useState(0);
+  const [completedSteps, setCompletedSteps] = useState({});
   const [config, setConfig] = useState(null);
   const [error, setError] = useState(null);
   const [guardado, setGuardado] = useState(false);
+  const [cotizacion, setCotizacion] = useState(1200);
 
   // Datos del presupuesto
   const [planSeleccionado, setPlanSeleccionado] = useState(null);
@@ -57,6 +70,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     const loadConfig = async () => {
       const cfg = await getConfig();
       setConfig(cfg);
+      setCotizacion(cfg.cotizacionDolar || 1200);
     };
     loadConfig();
   }, []);
@@ -132,10 +146,29 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     return (config.descuentos || []).filter(d => d.activo);
   }, [config]);
 
+  // Navegación: permitir ir a cualquier paso ya completado o al siguiente
+  const canGoToStep = (step) => {
+    if (step <= activeStep) return true;
+    for (let i = 0; i < step; i++) {
+      if (!completedSteps[i] && i !== activeStep) return false;
+    }
+    return true;
+  };
+
+  const handleStepClick = (step) => {
+    if (canGoToStep(step)) {
+      setError(null);
+      setActiveStep(step);
+    }
+  };
+
   const handleNext = () => {
     if (activeStep === 0 && !planSeleccionado) { setError('Seleccioná un plan para continuar'); return; }
     if (activeStep === 0 && !periodo) { setError('Seleccioná un período'); return; }
+    if (activeStep === 3 && !clienteData.nombre.trim()) { setError('El nombre del cliente es obligatorio'); return; }
+    if (activeStep === 3 && !clienteData.empresa.trim()) { setError('La empresa es obligatoria'); return; }
     setError(null);
+    setCompletedSteps(prev => ({ ...prev, [activeStep]: true }));
     setActiveStep(prev => Math.min(prev + 1, steps.length - 1));
   };
 
@@ -143,6 +176,8 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
 
   const handleGuardar = async () => {
     if (!planSeleccionado) { setError('Debés seleccionar un plan'); return; }
+    if (!clienteData.nombre.trim()) { setError('El nombre del cliente es obligatorio'); return; }
+    if (!clienteData.empresa.trim()) { setError('La empresa es obligatoria'); return; }
 
     const modulosDetalle = [];
     Object.keys(modulosSeleccionados).forEach(idx => {
@@ -162,6 +197,8 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
       subtotal: calculos.subtotal,
       descuentoMonto: calculos.descuentoMonto,
       total: calculos.total,
+      cotizacionDolar: cotizacion,
+      totalARS: calculos.total * cotizacion,
       creadoPor: user?.nombre || 'Sistema',
       creadoPorId: user?.id || null,
       estado: 'borrador'
@@ -169,6 +206,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
 
     const result = await savePresupuesto(presupuesto);
     if (result.success) {
+      await saveCotizacion(cotizacion);
       setGuardado(true);
       setTimeout(() => navigate('/guardados'), 1500);
     } else {
@@ -190,8 +228,33 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
       descuento: descuentoSeleccionado ? config.descuentos.find(d => d.id === descuentoSeleccionado) : null,
       cliente: clienteData,
       calculos: { precioPlan: calculos.subtotal, subtotal: calculos.subtotal, descuento: calculos.descuentoMonto, total: calculos.total },
-      empresa: config.empresa
+      empresa: config.empresa,
+      cotizacionDolar: cotizacion
     });
+  };
+
+  const handleEnviarWhatsApp = () => {
+    const tel = (clienteData.telefono || '').replace(/\D/g, '');
+    const totalARS = formatARS(calculos.total, cotizacion);
+    const msg = `Hola ${clienteData.nombre}, te envío el presupuesto de *${planActual?.nombre}* (${periodoLabel}):\n\n` +
+      `Total: *${formatCurrency(calculos.total)}* (${totalARS})\n\n` +
+      `Forma de pago: ${metodoPagoActual?.nombre || 'A definir'}\n\n` +
+      `Saludos, ${user?.nombre || 'Boxer Gestión'}`;
+    const url = tel
+      ? `https://wa.me/${tel}?text=${encodeURIComponent(msg)}`
+      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    window.open(url, '_blank');
+  };
+
+  const handleEnviarEmail = () => {
+    const totalARS = formatARS(calculos.total, cotizacion);
+    const subject = `Presupuesto ${planActual?.nombre} - Boxer Gestión`;
+    const body = `Hola ${clienteData.nombre},\n\nTe envío el presupuesto de ${planActual?.nombre} (${periodoLabel}):\n\n` +
+      `Total: ${formatCurrency(calculos.total)} (${totalARS})\n` +
+      `Forma de pago: ${metodoPagoActual?.nombre || 'A definir'}\n\n` +
+      `Saludos,\n${user?.nombre || 'Boxer Gestión'}`;
+    const mailto = `mailto:${clienteData.email || ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    window.open(mailto);
   };
 
   if (!config) return null;
@@ -220,11 +283,15 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
         {guardado && <Alert severity="success" sx={{ mb: 3 }} icon={<CheckCircleIcon />}>Presupuesto guardado exitosamente. Redirigiendo...</Alert>}
         {error && <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError(null)}>{error}</Alert>}
 
-        {/* Stepper */}
+        {/* Stepper - clickable */}
         <Paper sx={{ p: { xs: 2, md: 3 }, mb: 3 }}>
-          <Stepper activeStep={activeStep} alternativeLabel={isMobile}>
-            {steps.map((label) => (
-              <Step key={label}><StepLabel>{label}</StepLabel></Step>
+          <Stepper activeStep={activeStep} alternativeLabel={isMobile} nonLinear>
+            {steps.map((label, index) => (
+              <Step key={label} completed={!!completedSteps[index]}>
+                <StepButton onClick={() => handleStepClick(index)} sx={{ cursor: canGoToStep(index) ? 'pointer' : 'default' }}>
+                  {label}
+                </StepButton>
+              </Step>
             ))}
           </Stepper>
         </Paper>
@@ -280,8 +347,9 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                           {formatCurrency(plan.precioLista)}
                           <Typography component="span" variant="caption" color="text.secondary"> /mes</Typography>
                         </Typography>
+                        <Typography variant="caption" sx={{ color: '#9e9e9e' }}>{formatARS(plan.precioLista, cotizacion)} /mes</Typography>
                         <Chip label={`${periodoLabel}: ${formatCurrency(precioTotal)}`} size="small"
-                          sx={{ bgcolor: plan.color + '15', color: plan.color, fontWeight: 600, mt: 1, mb: 2 }} />
+                          sx={{ bgcolor: plan.color + '15', color: plan.color, fontWeight: 600, mt: 1, mb: 2, display: 'flex', width: 'fit-content' }} />
                         <Divider sx={{ my: 1.5 }} />
                         <Typography variant="caption" sx={{ fontWeight: 600, color: '#757575', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                           Módulos incluidos ({modulosVenta.length})
@@ -355,18 +423,16 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                           <Typography variant="body2" sx={{ fontWeight: isSelected ? 600 : 400 }}>{mod.nombre}</Typography>
                           {!isVenta && <Chip label="No disponible" size="small" sx={{ ml: 1, fontSize: '0.65rem', height: 18 }} />}
                         </TableCell>
-                        <TableCell align="right" sx={{ fontWeight: periodo === 'mensual' && isSelected ? 700 : 400, color: periodo === 'mensual' && isSelected ? planActual.color : 'inherit' }}>
-                          {mod.mensual > 0 ? formatCurrency(mod.mensual) : '—'}
-                        </TableCell>
-                        <TableCell align="right" sx={{ fontWeight: periodo === 'trimestral' && isSelected ? 700 : 400, color: periodo === 'trimestral' && isSelected ? planActual.color : 'inherit' }}>
-                          {mod.trimestral > 0 ? formatCurrency(mod.trimestral) : '—'}
-                        </TableCell>
-                        <TableCell align="right" sx={{ fontWeight: periodo === 'semestral' && isSelected ? 700 : 400, color: periodo === 'semestral' && isSelected ? planActual.color : 'inherit' }}>
-                          {mod.semestral > 0 ? formatCurrency(mod.semestral) : '—'}
-                        </TableCell>
-                        <TableCell align="right" sx={{ fontWeight: periodo === 'anual' && isSelected ? 700 : 400, color: periodo === 'anual' && isSelected ? planActual.color : 'inherit' }}>
-                          {mod.anual > 0 ? formatCurrency(mod.anual) : '—'}
-                        </TableCell>
+                        {['mensual', 'trimestral', 'semestral', 'anual'].map(per => (
+                          <TableCell key={per} align="right" sx={{ fontWeight: periodo === per && isSelected ? 700 : 400, color: periodo === per && isSelected ? planActual.color : 'inherit' }}>
+                            {mod[per] > 0 ? (
+                              <>
+                                {formatCurrency(mod[per])}
+                                <Typography variant="caption" sx={{ display: 'block', color: '#9e9e9e', fontSize: '0.65rem' }}>{formatARS(mod[per], cotizacion)}</Typography>
+                              </>
+                            ) : '—'}
+                          </TableCell>
+                        ))}
                       </TableRow>
                     );
                   })}
@@ -374,6 +440,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                     <TableCell colSpan={2} sx={{ fontWeight: 700 }}>Subtotal ({periodoLabel})</TableCell>
                     <TableCell colSpan={4} align="right" sx={{ fontWeight: 700, fontSize: '1rem', color: planActual.color }}>
                       {formatCurrency(subtotalModulos)}
+                      <Typography variant="caption" sx={{ display: 'block', color: '#9e9e9e' }}>{formatARS(subtotalModulos, cotizacion)}</Typography>
                     </TableCell>
                   </TableRow>
                 </TableBody>
@@ -411,17 +478,13 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                       <Box sx={{ mt: 1 }}>
                         {pct !== 0 && (
                           <Chip label={`${pct > 0 ? '+' : ''}${pct}%`} size="small"
-                            sx={{
-                              bgcolor: pct < 0 ? '#E8F5E9' : '#FFF3E0',
-                              color: pct < 0 ? '#2E7D32' : '#E65100',
-                              fontWeight: 600, mb: 1
-                            }}
-                          />
+                            sx={{ bgcolor: pct < 0 ? '#E8F5E9' : '#FFF3E0', color: pct < 0 ? '#2E7D32' : '#E65100', fontWeight: 600, mb: 1 }} />
                         )}
                         {pct === 0 && <Chip label="Sin ajuste" size="small" sx={{ bgcolor: '#F5F5F5', color: '#757575', mb: 1 }} />}
                         <Typography variant="h6" sx={{ fontWeight: 700, color: '#0066CC' }}>
-                          A cobrar: {formatCurrency(totalConPago)}
+                          {formatCurrency(totalConPago)}
                         </Typography>
+                        <Typography variant="caption" sx={{ color: '#9e9e9e' }}>{formatARS(totalConPago, cotizacion)}</Typography>
                       </Box>
                     </Paper>
                   </Grid>
@@ -457,19 +520,22 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
             <Paper sx={{ p: 3 }}>
               <Grid container spacing={2}>
                 <Grid item xs={12} sm={6}>
-                  <TextField fullWidth label="Nombre del cliente" value={clienteData.nombre}
+                  <TextField fullWidth label="Nombre del cliente *" value={clienteData.nombre} required
+                    error={!clienteData.nombre.trim() && !!error}
                     onChange={(e) => setClienteData({ ...clienteData, nombre: e.target.value })} />
                 </Grid>
                 <Grid item xs={12} sm={6}>
-                  <TextField fullWidth label="Empresa" value={clienteData.empresa}
+                  <TextField fullWidth label="Empresa *" value={clienteData.empresa} required
+                    error={!clienteData.empresa.trim() && !!error}
                     onChange={(e) => setClienteData({ ...clienteData, empresa: e.target.value })} />
                 </Grid>
                 <Grid item xs={12} sm={6}>
-                  <TextField fullWidth label="Email" type="email" value={clienteData.email}
+                  <TextField fullWidth label="Email (opcional)" type="email" value={clienteData.email}
                     onChange={(e) => setClienteData({ ...clienteData, email: e.target.value })} />
                 </Grid>
                 <Grid item xs={12} sm={6}>
-                  <TextField fullWidth label="Teléfono" value={clienteData.telefono}
+                  <TextField fullWidth label="Teléfono (opcional)" value={clienteData.telefono}
+                    helperText="Con código de país para WhatsApp, ej: 5491155551234"
                     onChange={(e) => setClienteData({ ...clienteData, telefono: e.target.value })} />
                 </Grid>
                 <Grid item xs={12}>
@@ -494,7 +560,10 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                       <Typography variant="h6" sx={{ fontWeight: 600 }}>{planActual.nombre}</Typography>
                       <Chip label={periodoLabel} size="small" sx={{ mt: 0.5 }} />
                     </Box>
-                    <Typography variant="caption" color="text.secondary">Precio lista: {formatCurrency(planActual.precioLista)}/mes</Typography>
+                    <Box sx={{ textAlign: 'right' }}>
+                      <Typography variant="caption" color="text.secondary">Precio lista: {formatCurrency(planActual.precioLista)}/mes</Typography>
+                      <Typography variant="caption" sx={{ display: 'block', color: '#9e9e9e', fontSize: '0.65rem' }}>{formatARS(planActual.precioLista, cotizacion)}/mes</Typography>
+                    </Box>
                   </Box>
                   <Divider sx={{ my: 2 }} />
 
@@ -508,7 +577,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                     return (
                       <Box key={idx} sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                         <Typography variant="body2">{mod.nombre}</Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 500 }}>{formatCurrency(mod[periodo])}</Typography>
+                        <PrecioConARS usd={mod[periodo]} cotizacion={cotizacion} />
                       </Box>
                     );
                   })}
@@ -516,7 +585,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
 
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
                     <Typography variant="body1" sx={{ fontWeight: 600 }}>Subtotal</Typography>
-                    <Typography variant="body1" sx={{ fontWeight: 600 }}>{formatCurrency(calculos.subtotal)}</Typography>
+                    <PrecioConARS usd={calculos.subtotal} cotizacion={cotizacion} fontWeight={600} />
                   </Box>
 
                   {/* Forma de pago */}
@@ -525,9 +594,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                       <Typography variant="body2" sx={{ color: calculos.ajustePago < 0 ? '#2E7D32' : '#E65100' }}>
                         {metodoPagoActual.nombre} ({calculos.porcentajePago > 0 ? '+' : ''}{calculos.porcentajePago}%)
                       </Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 500, color: calculos.ajustePago < 0 ? '#2E7D32' : '#E65100' }}>
-                        {calculos.ajustePago < 0 ? '' : '+'}{formatCurrency(calculos.ajustePago)}
-                      </Typography>
+                      <PrecioConARS usd={calculos.ajustePago} cotizacion={cotizacion} color={calculos.ajustePago < 0 ? '#2E7D32' : '#E65100'} />
                     </Box>
                   )}
 
@@ -537,7 +604,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                     return desc ? (
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                         <Typography variant="body2" color="error">Descuento: {desc.nombre} ({desc.porcentaje}%)</Typography>
-                        <Typography variant="body2" color="error" sx={{ fontWeight: 500 }}>-{formatCurrency(calculos.descuentoMonto)}</Typography>
+                        <PrecioConARS usd={-calculos.descuentoMonto} cotizacion={cotizacion} color="#d32f2f" />
                       </Box>
                     ) : null;
                   })()}
@@ -545,12 +612,24 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                   <Divider sx={{ my: 2 }} />
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="h6" sx={{ fontWeight: 700 }}>TOTAL</Typography>
-                    <Typography variant="h5" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatCurrency(calculos.total)}</Typography>
+                    <Box sx={{ textAlign: 'right' }}>
+                      <Typography variant="h5" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatCurrency(calculos.total)}</Typography>
+                      <Typography variant="body2" sx={{ color: '#9e9e9e' }}>{formatARS(calculos.total, cotizacion)}</Typography>
+                    </Box>
                   </Box>
                 </Paper>
               </Grid>
 
               <Grid item xs={12} md={4}>
+                {/* Cotización del dólar - editable */}
+                <Paper sx={{ p: 2, mb: 2, bgcolor: '#FFF8E1', border: '1px solid #FFE082' }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>Cotización Dólar</Typography>
+                  <TextField fullWidth size="small" type="number" value={cotizacion}
+                    onChange={(e) => setCotizacion(parseFloat(e.target.value) || 0)}
+                    InputProps={{ startAdornment: <InputAdornment position="start">$</InputAdornment>, endAdornment: <InputAdornment position="end">ARS/USD</InputAdornment> }}
+                  />
+                </Paper>
+
                 <Paper sx={{ p: 3, mb: 2 }}>
                   <Typography variant="subtitle2" sx={{ color: '#757575', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.75rem', mb: 1.5 }}>
                     Datos del Cliente
@@ -560,7 +639,6 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                   {clienteData.email && <Typography variant="body2" sx={{ mb: 0.5 }}><strong>Email:</strong> {clienteData.email}</Typography>}
                   {clienteData.telefono && <Typography variant="body2" sx={{ mb: 0.5 }}><strong>Teléfono:</strong> {clienteData.telefono}</Typography>}
                   {clienteData.notas && <Typography variant="body2" sx={{ mb: 0.5, mt: 1 }}><strong>Notas:</strong> {clienteData.notas}</Typography>}
-                  {!clienteData.nombre && !clienteData.empresa && <Typography variant="body2" color="text.secondary">Sin datos de cliente</Typography>}
                 </Paper>
                 {metodoPagoActual && (
                   <Paper sx={{ p: 3, mb: 2 }}>
@@ -577,6 +655,14 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                   <Button fullWidth variant="outlined" size="large" startIcon={<PictureAsPdfIcon />} onClick={handleDescargarPDF}>
                     Descargar PDF
                   </Button>
+                  <Button fullWidth variant="outlined" size="large" startIcon={<WhatsAppIcon />} onClick={handleEnviarWhatsApp}
+                    sx={{ borderColor: '#25D366', color: '#25D366', '&:hover': { borderColor: '#128C7E', bgcolor: '#25D36610' } }}>
+                    Enviar por WhatsApp
+                  </Button>
+                  <Button fullWidth variant="outlined" size="large" startIcon={<EmailIcon />} onClick={handleEnviarEmail}
+                    sx={{ borderColor: '#1976d2', color: '#1976d2' }}>
+                    Enviar por Email
+                  </Button>
                 </Box>
               </Grid>
             </Grid>
@@ -590,6 +676,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
             <Box sx={{ textAlign: 'center', display: { xs: 'none', sm: 'block' } }}>
               <Typography variant="body2" color="text.secondary">Total estimado</Typography>
               <Typography variant="h6" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatCurrency(calculos.total)}</Typography>
+              <Typography variant="caption" sx={{ color: '#9e9e9e' }}>{formatARS(calculos.total, cotizacion)}</Typography>
             </Box>
           )}
           {activeStep < steps.length - 1 ? (

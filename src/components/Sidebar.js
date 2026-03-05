@@ -77,10 +77,10 @@ const Sidebar = ({ mobileOpen, onMobileClose }) => {
     }
   ];
 
-  // Solo mostrar Usuarios a admins
+  // Solo mostrar Vendedores a admins
   if (isAdmin) {
     menuItems.push({
-      text: 'Usuarios',
+      text: 'Vendedores',
       icon: <PeopleIcon />,
       path: '/usuarios'
     });
@@ -169,7 +169,7 @@ const Sidebar = ({ mobileOpen, onMobileClose }) => {
               {user.nombre}
             </Typography>
             <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'capitalize' }}>
-              {user.role === 'admin' ? 'Administrador' : 'Usuario'}
+              {user.role === 'admin' ? 'Administrador' : 'Vendedor'}
             </Typography>
           </Box>
         )}

@@ -7,7 +7,7 @@ import {
   Container, Paper, Typography, Box, TextField, Button, Alert,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   Chip, IconButton, Dialog, DialogTitle, DialogContent, DialogActions,
-  Tabs, Tab, Grid, Divider, useMediaQuery, useTheme
+  Tabs, Tab, Grid, Divider, useMediaQuery, useTheme, InputAdornment
 } from '@mui/material';
 import CategoryIcon from '@mui/icons-material/Category';
 import PaymentIcon from '@mui/icons-material/Payment';
@@ -17,7 +17,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
 import {
-  getConfig, saveDescuento, deleteDescuento, saveEmpresa, formatCurrency
+  getConfig, saveDescuento, deleteDescuento, saveEmpresa, saveCotizacion, formatCurrency
 } from '../services/storage';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -290,44 +290,72 @@ const Configuracion = ({ onMenuToggle }) => {
 
         {/* ===== TAB 3: EMPRESA ===== */}
         {tab === 3 && (
-          <Paper sx={{ p: 3 }}>
-            <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>Datos de la Empresa</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-              Estos datos se incluirán en los PDFs generados
-            </Typography>
-            <Grid container spacing={2}>
-              <Grid item xs={12} sm={6}>
-                <TextField fullWidth label="Nombre de la empresa" value={config.empresa?.nombre || ''}
-                  onChange={e => setConfig({ ...config, empresa: { ...config.empresa, nombre: e.target.value } })}
-                  disabled={readOnly} />
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+            {/* Cotización dólar */}
+            <Paper sx={{ p: 3, bgcolor: '#FFF8E1', border: '1px solid #FFE082' }}>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>Cotización Dólar / Pesos</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                Esta cotización se usa para mostrar los precios en pesos argentinos en todo el sistema.
+              </Typography>
+              <TextField sx={{ maxWidth: 300 }} type="number" label="Cotización USD/ARS"
+                value={config.cotizacionDolar || ''}
+                onChange={e => setConfig({ ...config, cotizacionDolar: parseFloat(e.target.value) || 0 })}
+                disabled={readOnly}
+                InputProps={{
+                  startAdornment: <InputAdornment position="start">$</InputAdornment>,
+                  endAdornment: <InputAdornment position="end">ARS por 1 USD</InputAdornment>
+                }}
+              />
+              {isAdmin && (
+                <Box sx={{ mt: 2 }}>
+                  <Button variant="contained" sx={{ bgcolor: '#F9A825', '&:hover': { bgcolor: '#F57F17' } }}
+                    onClick={async () => { await saveCotizacion(config.cotizacionDolar); showSuccess(); }}>
+                    Guardar Cotización
+                  </Button>
+                </Box>
+              )}
+            </Paper>
+
+            {/* Datos empresa */}
+            <Paper sx={{ p: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>Datos de la Empresa</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+                Estos datos se incluirán en los PDFs generados
+              </Typography>
+              <Grid container spacing={2}>
+                <Grid item xs={12} sm={6}>
+                  <TextField fullWidth label="Nombre de la empresa" value={config.empresa?.nombre || ''}
+                    onChange={e => setConfig({ ...config, empresa: { ...config.empresa, nombre: e.target.value } })}
+                    disabled={readOnly} />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField fullWidth label="CUIT" value={config.empresa?.cuit || ''}
+                    onChange={e => setConfig({ ...config, empresa: { ...config.empresa, cuit: e.target.value } })}
+                    disabled={readOnly} />
+                </Grid>
+                <Grid item xs={12}>
+                  <TextField fullWidth label="Dirección" value={config.empresa?.direccion || ''}
+                    onChange={e => setConfig({ ...config, empresa: { ...config.empresa, direccion: e.target.value } })}
+                    disabled={readOnly} />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField fullWidth label="Teléfono" value={config.empresa?.telefono || ''}
+                    onChange={e => setConfig({ ...config, empresa: { ...config.empresa, telefono: e.target.value } })}
+                    disabled={readOnly} />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField fullWidth label="Email" value={config.empresa?.email || ''}
+                    onChange={e => setConfig({ ...config, empresa: { ...config.empresa, email: e.target.value } })}
+                    disabled={readOnly} />
+                </Grid>
               </Grid>
-              <Grid item xs={12} sm={6}>
-                <TextField fullWidth label="CUIT" value={config.empresa?.cuit || ''}
-                  onChange={e => setConfig({ ...config, empresa: { ...config.empresa, cuit: e.target.value } })}
-                  disabled={readOnly} />
-              </Grid>
-              <Grid item xs={12}>
-                <TextField fullWidth label="Dirección" value={config.empresa?.direccion || ''}
-                  onChange={e => setConfig({ ...config, empresa: { ...config.empresa, direccion: e.target.value } })}
-                  disabled={readOnly} />
-              </Grid>
-              <Grid item xs={12} sm={6}>
-                <TextField fullWidth label="Teléfono" value={config.empresa?.telefono || ''}
-                  onChange={e => setConfig({ ...config, empresa: { ...config.empresa, telefono: e.target.value } })}
-                  disabled={readOnly} />
-              </Grid>
-              <Grid item xs={12} sm={6}>
-                <TextField fullWidth label="Email" value={config.empresa?.email || ''}
-                  onChange={e => setConfig({ ...config, empresa: { ...config.empresa, email: e.target.value } })}
-                  disabled={readOnly} />
-              </Grid>
-            </Grid>
-            {isAdmin && (
-              <Box sx={{ mt: 3 }}>
-                <Button variant="contained" onClick={handleGuardarEmpresa}>Guardar Datos</Button>
-              </Box>
-            )}
-          </Paper>
+              {isAdmin && (
+                <Box sx={{ mt: 3 }}>
+                  <Button variant="contained" onClick={handleGuardarEmpresa}>Guardar Datos</Button>
+                </Box>
+              )}
+            </Paper>
+          </Box>
         )}
       </Container>
 

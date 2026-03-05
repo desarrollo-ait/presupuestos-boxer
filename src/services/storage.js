@@ -128,6 +128,7 @@ const DEFAULT_CONFIG = {
     { id: 1, nombre: 'Referido', porcentaje: 10, activo: true },
     { id: 2, nombre: 'Promoción especial', porcentaje: 15, activo: true }
   ],
+  cotizacionDolar: 1200,
   empresa: { nombre: 'Boxer Gestión', cuit: '', direccion: '', telefono: '', email: '', logo: '' }
 };
 
@@ -485,4 +486,23 @@ export const formatCurrency = (amount, currency = 'USD') => {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0
   }).format(amount || 0);
+};
+
+export const formatARS = (amountUSD, cotizacion) => {
+  const ars = (amountUSD || 0) * (cotizacion || 1);
+  return new Intl.NumberFormat('es-AR', {
+    style: 'currency',
+    currency: 'ARS',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0
+  }).format(ars);
+};
+
+export const saveCotizacion = async (cotizacion) => {
+  if (!isSupabaseConfigured) {
+    const config = getLocalConfig();
+    config.cotizacionDolar = cotizacion;
+    return saveLocalConfig(config);
+  }
+  return { success: true };
 };

@@ -1,5 +1,5 @@
 /**
- * Página de Gestión de Usuarios (solo Admin)
+ * Página de Gestión de Vendedores (solo Admin)
  */
 
 import React, { useState, useEffect } from 'react';
@@ -7,7 +7,7 @@ import {
   Container, Box, Typography, Paper, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, Chip, Button, TextField,
   IconButton, Dialog, DialogTitle, DialogContent, DialogActions,
-  Alert, MenuItem, Select, FormControl, InputLabel, Grid,
+  Alert, MenuItem, Select, FormControl, InputLabel,
   useMediaQuery, useTheme, Card, CardContent, CardActions
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -26,7 +26,7 @@ const Usuarios = ({ onMenuToggle }) => {
   const [usuarios, setUsuarios] = useState([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editando, setEditando] = useState(null);
-  const [form, setForm] = useState({ username: '', password: '', nombre: '', role: 'usuario' });
+  const [form, setForm] = useState({ username: '', password: '', nombre: '', role: 'vendedor' });
   const [error, setError] = useState(null);
   const [guardado, setGuardado] = useState(false);
 
@@ -62,7 +62,7 @@ const Usuarios = ({ onMenuToggle }) => {
     if (result.success) {
       setDialogOpen(false);
       setEditando(null);
-      setForm({ username: '', password: '', nombre: '', role: 'usuario' });
+      setForm({ username: '', password: '', nombre: '', role: 'vendedor' });
       setGuardado(true);
       setTimeout(() => setGuardado(false), 3000);
       await cargarUsuarios();
@@ -94,7 +94,7 @@ const Usuarios = ({ onMenuToggle }) => {
 
   const handleNuevo = () => {
     setEditando(null);
-    setForm({ username: '', password: '', nombre: '', role: 'usuario' });
+    setForm({ username: '', password: '', nombre: '', role: 'vendedor' });
     setDialogOpen(true);
   };
 
@@ -112,15 +112,15 @@ const Usuarios = ({ onMenuToggle }) => {
               ADMINISTRACIÓN
             </Typography>
             <Typography variant="h4" component="h1" sx={{ color: '#212121', fontWeight: 700, mt: 0.5, fontSize: { xs: '1.5rem', md: '1.875rem' } }}>
-              Gestión de Usuarios
+              Gestión de Vendedores
             </Typography>
           </Box>
           <Button variant="contained" startIcon={<AddIcon />} onClick={handleNuevo} sx={{ mt: { xs: 0.5, md: 1 } }}>
-            {isMobile ? 'Nuevo' : 'Nuevo Usuario'}
+            {isMobile ? 'Nuevo' : 'Nuevo Vendedor'}
           </Button>
         </Box>
 
-        {guardado && <Alert severity="success" sx={{ mb: 3 }} onClose={() => setGuardado(false)}>Usuario guardado exitosamente</Alert>}
+        {guardado && <Alert severity="success" sx={{ mb: 3 }} onClose={() => setGuardado(false)}>Vendedor guardado exitosamente</Alert>}
         {error && <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError(null)}>{error}</Alert>}
 
         {isMobile ? (
@@ -141,7 +141,7 @@ const Usuarios = ({ onMenuToggle }) => {
                       </Box>
                     </Box>
                     <Chip
-                      label={u.role === 'admin' ? 'Admin' : 'Usuario'}
+                      label={u.role === 'admin' ? 'Admin' : 'Vendedor'}
                       size="small"
                       sx={{
                         bgcolor: u.role === 'admin' ? '#E3F2FD' : '#F5F5F5',
@@ -188,7 +188,7 @@ const Usuarios = ({ onMenuToggle }) => {
                     <TableCell>@{u.username}</TableCell>
                     <TableCell>
                       <Chip
-                        label={u.role === 'admin' ? 'Administrador' : 'Usuario'}
+                        label={u.role === 'admin' ? 'Administrador' : 'Vendedor'}
                         size="small"
                         sx={{
                           bgcolor: u.role === 'admin' ? '#E3F2FD' : '#F5F5F5',
@@ -214,7 +214,7 @@ const Usuarios = ({ onMenuToggle }) => {
 
       {/* Dialog */}
       <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>{editando ? 'Editar Usuario' : 'Nuevo Usuario'}</DialogTitle>
+        <DialogTitle>{editando ? 'Editar Vendedor' : 'Nuevo Vendedor'}</DialogTitle>
         <DialogContent>
           <Box sx={{ pt: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
             <TextField fullWidth label="Nombre completo" value={form.nombre}
@@ -228,7 +228,7 @@ const Usuarios = ({ onMenuToggle }) => {
               <InputLabel>Rol</InputLabel>
               <Select value={form.role} onChange={e => setForm({ ...form, role: e.target.value })} label="Rol">
                 <MenuItem value="admin">Administrador</MenuItem>
-                <MenuItem value="usuario">Usuario</MenuItem>
+                <MenuItem value="vendedor">Vendedor</MenuItem>
               </Select>
             </FormControl>
           </Box>
