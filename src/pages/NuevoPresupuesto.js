@@ -507,7 +507,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
 
             <Grid container spacing={1}>
               {/* LEFT: Modules table */}
-              <Grid item xs={12} lg={8}>
+              <Grid item xs={12} lg={7}>
                 <TableContainer component={Paper}>
                   <Table size="small" stickyHeader sx={{ '& td, & th': { py: 0.15, px: 0.6 } }}>
                     <TableHead>
@@ -579,7 +579,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
               </Grid>
 
               {/* RIGHT: Payment + Discount + Total + Guardar cotización */}
-              <Grid item xs={12} lg={4}>
+              <Grid item xs={12} lg={5}>
                 <Box sx={{ position: { lg: 'sticky' }, top: { lg: 70 } }}>
                   <PaymentMatrixInline />
                   <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5, fontSize: '0.8rem', textTransform: 'uppercase', color: '#555' }}>
