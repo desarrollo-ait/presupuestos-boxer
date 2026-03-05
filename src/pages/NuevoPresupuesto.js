@@ -193,6 +193,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
   const getPDFData = () => ({
     plan: { ...planActual, precio: calculos.subtotal }, periodo, adicionales: getModulosDetalle(),
     descuento: descuentoSeleccionado ? config.descuentos.find(d => d.id === descuentoSeleccionado) : null,
+    metodoPago: metodoPagoActual ? { nombre: metodoPagoActual.nombre, porcentaje: calculos.porcentajePago } : null,
     cliente: clienteData,
     calculos: { precioPlan: calculos.subtotal, subtotal: calculos.subtotal, descuento: calculos.descuentoMonto, total: calculos.total },
     empresa: config.empresa, cotizacionDolar: cotizacion
