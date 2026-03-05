@@ -15,14 +15,18 @@ const DEFAULT_CONFIG = {
   moneda: 'USD',
   planes: [
     {
-      id: 1, nombre: 'Plan USD 150', precioLista: 150, color: '#42A5F5', activo: true,
-      descripcion: 'Ideal para emprendedores y pequeños negocios',
+      id: 1, nombre: 'Plan Común', precioLista: 150, color: '#42A5F5', activo: true,
+      descripcion: 'Ideal para emprendedores y pequeños negocios (5 o 10 listas de precios)',
+      proveedoresOpciones: [
+        { listas: 5, nombre: 'Proveedores - 5 listas', mensual: 23, trimestral: 68, semestral: 135, anual: 270 },
+        { listas: 10, nombre: 'Proveedores - 10 listas', mensual: 45, trimestral: 135, semestral: 270, anual: 540 }
+      ],
       modulos: [
         { nombre: 'Ventas', ponderacion: 10, habilitadoVenta: true, mensual: 15, trimestral: 45, semestral: 90, anual: 180 },
         { nombre: 'Presupuestos', ponderacion: 5, habilitadoVenta: true, mensual: 8, trimestral: 23, semestral: 45, anual: 90 },
         { nombre: 'Cuentas', ponderacion: 10, habilitadoVenta: true, mensual: 15, trimestral: 45, semestral: 90, anual: 180 },
         { nombre: 'Compras', ponderacion: 20, habilitadoVenta: true, mensual: 30, trimestral: 90, semestral: 180, anual: 360 },
-        { nombre: 'Proveedores - 5 listas', ponderacion: 15, habilitadoVenta: true, mensual: 23, trimestral: 68, semestral: 135, anual: 270 },
+        { nombre: 'Proveedores - 5 listas', ponderacion: 15, habilitadoVenta: true, esProveedor: true, mensual: 23, trimestral: 68, semestral: 135, anual: 270 },
         { nombre: 'Clientes', ponderacion: 20, habilitadoVenta: true, mensual: 30, trimestral: 90, semestral: 180, anual: 180 },
         { nombre: 'Artículos', ponderacion: 10, habilitadoVenta: true, mensual: 15, trimestral: 45, semestral: 90, anual: 180 },
         { nombre: 'Informes', ponderacion: 10, habilitadoVenta: true, mensual: 15, trimestral: 45, semestral: 90, anual: 180 },
@@ -33,8 +37,13 @@ const DEFAULT_CONFIG = {
       ]
     },
     {
-      id: 2, nombre: 'Plan USD 250', precioLista: 250, color: '#66BB6A', activo: true,
-      descripcion: 'Para negocios en crecimiento con más funcionalidades',
+      id: 2, nombre: 'Plan Super', precioLista: 250, color: '#66BB6A', activo: true,
+      descripcion: 'Para negocios en crecimiento (20, 30 o 40 listas de precios)',
+      proveedoresOpciones: [
+        { listas: 20, nombre: 'Proveedores - 20 listas', mensual: 38, trimestral: 113, semestral: 225, anual: 450 },
+        { listas: 30, nombre: 'Proveedores - 30 listas', mensual: 56, trimestral: 169, semestral: 338, anual: 675 },
+        { listas: 40, nombre: 'Proveedores - 40 listas', mensual: 75, trimestral: 225, semestral: 450, anual: 900 }
+      ],
       modulos: [
         { nombre: 'Dashboard', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 75, anual: 150 },
         { nombre: 'Capacitaciones', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 75, anual: 150 },
@@ -42,7 +51,7 @@ const DEFAULT_CONFIG = {
         { nombre: 'Presupuestos', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 75, anual: 150 },
         { nombre: 'Cuentas', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 75, anual: 150 },
         { nombre: 'Compras', ponderacion: 15, habilitadoVenta: true, mensual: 38, trimestral: 113, semestral: 225, anual: 450 },
-        { nombre: 'Proveedores - 40 listas', ponderacion: 30, habilitadoVenta: true, mensual: 75, trimestral: 225, semestral: 450, anual: 900 },
+        { nombre: 'Proveedores - 20 listas', ponderacion: 30, habilitadoVenta: true, esProveedor: true, mensual: 38, trimestral: 113, semestral: 225, anual: 450 },
         { nombre: 'Clientes', ponderacion: 15, habilitadoVenta: true, mensual: 38, trimestral: 113, semestral: 113, anual: 450 },
         { nombre: 'Artículos', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 75, anual: 150 },
         { nombre: 'Pedidos', ponderacion: 10, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
@@ -55,14 +64,20 @@ const DEFAULT_CONFIG = {
       ]
     },
     {
-      id: 3, nombre: 'Plan USD 400', precioLista: 400, color: '#FFA726', activo: true,
-      descripcion: 'Para empresas con operaciones avanzadas',
+      id: 3, nombre: 'Plan Premium', precioLista: 400, color: '#FFA726', activo: true,
+      descripcion: 'Para empresas con operaciones avanzadas (40, 60, 80 o 100 listas de precios)',
+      proveedoresOpciones: [
+        { listas: 40, nombre: 'Proveedores - 40 listas', mensual: 75, trimestral: 225, semestral: 450, anual: 900 },
+        { listas: 60, nombre: 'Proveedores - 60 listas', mensual: 108, trimestral: 324, semestral: 648, anual: 1296 },
+        { listas: 80, nombre: 'Proveedores - 80 listas', mensual: 140, trimestral: 420, semestral: 840, anual: 1680 },
+        { listas: 100, nombre: 'Proveedores - 100 listas', mensual: 170, trimestral: 510, semestral: 1020, anual: 2040 }
+      ],
       modulos: [
         { nombre: 'Ventas', ponderacion: 3, habilitadoVenta: true, mensual: 12, trimestral: 36, semestral: 72, anual: 144 },
         { nombre: 'Presupuestos', ponderacion: 3, habilitadoVenta: true, mensual: 12, trimestral: 36, semestral: 72, anual: 144 },
         { nombre: 'Cuentas', ponderacion: 3, habilitadoVenta: true, mensual: 12, trimestral: 36, semestral: 72, anual: 144 },
         { nombre: 'Compras', ponderacion: 12, habilitadoVenta: true, mensual: 48, trimestral: 144, semestral: 288, anual: 576 },
-        { nombre: 'Proveedores - 60 listas', ponderacion: 27, habilitadoVenta: true, mensual: 108, trimestral: 324, semestral: 648, anual: 1296 },
+        { nombre: 'Proveedores - 40 listas', ponderacion: 27, habilitadoVenta: true, esProveedor: true, mensual: 75, trimestral: 225, semestral: 450, anual: 900 },
         { nombre: 'Clientes', ponderacion: 10, habilitadoVenta: true, mensual: 40, trimestral: 120, semestral: 240, anual: 480 },
         { nombre: 'Artículos', ponderacion: 17, habilitadoVenta: true, mensual: 68, trimestral: 204, semestral: 408, anual: 816 },
         { nombre: 'Pedidos', ponderacion: 5, habilitadoVenta: true, mensual: 20, trimestral: 60, semestral: 120, anual: 240 },
@@ -139,8 +154,8 @@ const getLocalConfig = () => {
     const stored = localStorage.getItem(CONFIG_KEY);
     if (stored) {
       const parsed = JSON.parse(stored);
-      // Detectar config vieja (sin modulos en planes) y resetear
-      if (parsed.planes && parsed.planes.length > 0 && !parsed.planes[0].modulos) {
+      // Detectar config vieja (sin modulos o sin proveedoresOpciones) y resetear
+      if (parsed.planes && parsed.planes.length > 0 && (!parsed.planes[0].modulos || !parsed.planes[0].proveedoresOpciones)) {
         localStorage.removeItem(CONFIG_KEY);
       } else {
         return {
