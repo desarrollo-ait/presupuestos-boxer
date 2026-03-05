@@ -505,21 +505,21 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
               {/* Tabla de Pagos moved inline below */}
             </Paper>
 
-            <Grid container spacing={1.5}>
+            <Grid container spacing={1}>
               {/* LEFT: Modules table */}
               <Grid item xs={12} lg={8}>
                 <TableContainer component={Paper}>
-                  <Table size="small" stickyHeader>
+                  <Table size="small" stickyHeader sx={{ '& td, & th': { py: 0.15, px: 0.6 } }}>
                     <TableHead>
                       <TableRow>
-                        <TableCell padding="checkbox" sx={{ bgcolor: '#fafafa', width: 36 }} />
-                        <TableCell sx={{ fontWeight: 700, bgcolor: '#fafafa', fontSize: '0.75rem' }}>Módulo</TableCell>
+                        <TableCell padding="checkbox" sx={{ bgcolor: '#fafafa', width: 28, py: 0.2 }} />
+                        <TableCell sx={{ fontWeight: 700, bgcolor: '#fafafa', fontSize: '0.7rem', py: 0.3 }}>Módulo</TableCell>
                         {PERIODOS.map(p => (
                           <TableCell key={p.key} align="right" sx={{
                             fontWeight: 700, bgcolor: periodo === p.key ? planActual.color + '15' : '#fafafa',
-                            color: periodo === p.key ? planActual.color : 'inherit', fontSize: '0.75rem', cursor: 'pointer',
+                            color: periodo === p.key ? planActual.color : 'inherit', fontSize: '0.7rem', cursor: 'pointer',
                             borderBottom: periodo === p.key ? `2px solid ${planActual.color}` : undefined,
-                            whiteSpace: 'nowrap', px: 1
+                            whiteSpace: 'nowrap', py: 0.3
                           }} onClick={() => { setPeriodo(p.key); setMetodosPagoIds([]); }}>
                             {isMobile ? p.short : p.label}
                           </TableCell>
@@ -534,19 +534,19 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                           <TableRow key={idx} hover
                             sx={{ opacity: isVenta ? 1 : 0.4, bgcolor: isSel && isVenta ? planActual.color + '06' : 'inherit', cursor: isVenta ? 'pointer' : 'default' }}
                             onClick={() => { if (isVenta) setModulosSeleccionados(prev => { const n = { ...prev }; if (n[idx]) delete n[idx]; else n[idx] = true; return n; }); }}>
-                            <TableCell padding="checkbox" sx={{ py: 0.3 }}>
+                            <TableCell padding="checkbox" sx={{ py: 0.1 }}>
                               <Checkbox checked={isSel} disabled={!isVenta} size="small"
-                                sx={{ p: 0.3, '&.Mui-checked': { color: planActual.color } }} />
+                                sx={{ p: 0.2, '&.Mui-checked': { color: planActual.color }, '& .MuiSvgIcon-root': { fontSize: 16 } }} />
                             </TableCell>
-                            <TableCell sx={{ py: 0.5 }}>
-                              <Typography variant="body2" sx={{ fontWeight: isSel ? 600 : 400, fontSize: '0.8rem', lineHeight: 1.3 }}>{mod.nombre}</Typography>
+                            <TableCell sx={{ py: 0.1 }}>
+                              <Typography variant="body2" sx={{ fontWeight: isSel ? 600 : 400, fontSize: '0.72rem', lineHeight: 1.1 }}>{mod.nombre}</Typography>
                             </TableCell>
                             {PERIODOS.map(p => {
                               const val = mod[p.key] || 0;
                               const isActive = periodo === p.key;
                               return (
                                 <TableCell key={p.key} align="right" sx={{
-                                  py: 0.5, px: 1, fontSize: '0.78rem',
+                                  fontSize: '0.72rem',
                                   fontWeight: isActive && isSel ? 700 : 400,
                                   color: isActive && isSel ? planActual.color : (isSel ? '#333' : '#999'),
                                   bgcolor: isActive ? planActual.color + '04' : 'inherit'
@@ -559,14 +559,14 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                         );
                       })}
                       <TableRow sx={{ bgcolor: '#f8f9fa' }}>
-                        <TableCell colSpan={2} sx={{ fontWeight: 700, fontSize: '0.85rem', borderTop: '2px solid #ddd' }}>Subtotal</TableCell>
+                        <TableCell colSpan={2} sx={{ fontWeight: 700, fontSize: '0.75rem', borderTop: '2px solid #ddd', py: 0.3 }}>Subtotal</TableCell>
                         {PERIODOS.map(p => {
                           const sub = getSubtotalForPeriod(p.key);
                           const isActive = periodo === p.key;
                           return (
                             <TableCell key={p.key} align="right" sx={{
-                              fontWeight: 700, fontSize: isActive ? '0.95rem' : '0.8rem',
-                              color: isActive ? planActual.color : '#555', borderTop: '2px solid #ddd', px: 1
+                              fontWeight: 700, fontSize: isActive ? '0.82rem' : '0.72rem',
+                              color: isActive ? planActual.color : '#555', borderTop: '2px solid #ddd', py: 0.3
                             }}>
                               {formatARS(sub, cotizacion)}
                             </TableCell>
@@ -585,14 +585,14 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                   <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5, fontSize: '0.8rem', textTransform: 'uppercase', color: '#555' }}>
                     Formas de Pago ({periodoLabel}) — seleccioná una o más
                   </Typography>
-                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.8, mb: 1.5 }}>
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mb: 1 }}>
                     {metodosPagoDisponibles.map(mp => {
                       const pct = mp.periodos[periodo]?.porcentaje || 0;
                       const isSel = metodosPagoIds.includes(mp.id);
                       const totalConPago = calcularTotalParaMetodo(mp);
                       return (
                         <Paper key={mp.id} onClick={() => toggleMetodoPago(mp.id)} elevation={0}
-                          sx={{ p: 1.2, cursor: 'pointer',
+                          sx={{ p: 0.8, cursor: 'pointer',
                             border: isSel ? '2px solid #0066CC' : '1px solid #e4e4e7',
                             bgcolor: isSel ? '#F0F7FF' : '#fff',
                             transition: 'all 0.15s', '&:hover': { borderColor: '#0066CC' } }}>
