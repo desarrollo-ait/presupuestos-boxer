@@ -295,91 +295,74 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     if (!planActual || !config) return null;
     const allMethods = (config.metodosPago || []).filter(m => m.activo);
     return (
-      <Dialog open={matrixOpen} onClose={() => setMatrixOpen(false)} maxWidth="lg" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700 }}>
-          Tabla de Formas de Pago — {planActual.nombre}
-          <Typography variant="body2" color="text.secondary">Cotización: ${cotizacion} ARS/USD</Typography>
+      <Dialog open={matrixOpen} onClose={() => setMatrixOpen(false)} maxWidth="md" fullWidth>
+        <DialogTitle sx={{ py: 1.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Box>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>Tabla de Pagos</Typography>
+            <Typography variant="caption" color="text.secondary">{planActual.nombre} · Cotización ${cotizacion}</Typography>
+          </Box>
+          <Button size="small" onClick={() => setMatrixOpen(false)}>✕</Button>
         </DialogTitle>
-        <DialogContent>
-          <TableContainer>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell sx={{ fontWeight: 700 }}></TableCell>
-                  {PERIODOS.map(p => (
-                    <TableCell key={p.key} align="center" sx={{ fontWeight: 700 }}>{p.label}</TableCell>
-                  ))}
+        <DialogContent sx={{ px: 1.5, pb: 1.5, pt: 0 }}>
+          <Table size="small" sx={{ '& td, & th': { px: 0.8, py: 0.5, fontSize: '0.75rem' } }}>
+            <TableHead>
+              <TableRow sx={{ bgcolor: '#f5f5f5' }}>
+                <TableCell sx={{ fontWeight: 700, width: '28%' }}>Forma de Pago</TableCell>
+                {PERIODOS.map(p => (
+                  <TableCell key={p.key} align="center" sx={{ fontWeight: 700, color: periodo === p.key ? '#0066CC' : 'inherit', borderBottom: periodo === p.key ? '2px solid #0066CC' : undefined }}>
+                    {p.short || p.label}
+                  </TableCell>
+                ))}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {allMethods.map(mp => (
+                <TableRow key={mp.id} hover sx={{ '&:nth-of-type(even)': { bgcolor: '#fafafa' } }}>
+                  <TableCell sx={{ fontWeight: 600 }}>{mp.nombre}</TableCell>
+                  {PERIODOS.map(p => {
+                    const info = mp.periodos[p.key];
+                    if (!info?.disponible) return <TableCell key={p.key} align="center" sx={{ color: '#ccc' }}>—</TableCell>;
+                    const sub = getSubtotalForPeriod(p.key);
+                    const pct = info.porcentaje || 0;
+                    let final$ = sub + sub * (pct / 100);
+                    if (descuentoSeleccionado) {
+                      const desc = config.descuentos.find(d => d.id === descuentoSeleccionado);
+                      if (desc) final$ -= final$ * (desc.porcentaje / 100);
+                    }
+                    const isActive = periodo === p.key;
+                    return (
+                      <TableCell key={p.key} align="center" sx={{ bgcolor: isActive ? '#e3f2fd' : 'inherit' }}>
+                        <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.78rem', lineHeight: 1.2 }}>
+                          {formatARS(final$, cotizacion)}
+                        </Typography>
+                        {pct !== 0 && (
+                          <Typography variant="caption" sx={{ fontSize: '0.6rem', color: pct < 0 ? '#2E7D32' : '#E65100', display: 'block', lineHeight: 1 }}>
+                            {pct > 0 ? '+' : ''}{pct}%
+                          </Typography>
+                        )}
+                      </TableCell>
+                    );
+                  })}
                 </TableRow>
-              </TableHead>
-              <TableBody>
-                {allMethods.map(mp => {
+              ))}
+              <TableRow sx={{ bgcolor: '#e8f4fd' }}>
+                <TableCell sx={{ fontWeight: 700 }}>Subtotal (sin recargo)</TableCell>
+                {PERIODOS.map(p => {
+                  let sub = getSubtotalForPeriod(p.key);
+                  if (descuentoSeleccionado) {
+                    const desc = config.descuentos.find(d => d.id === descuentoSeleccionado);
+                    if (desc) sub -= sub * (desc.porcentaje / 100);
+                  }
                   return (
-                    <React.Fragment key={mp.id}>
-                      <TableRow sx={{ bgcolor: '#f8f8f8' }}>
-                        <TableCell colSpan={5} sx={{ fontWeight: 700, textAlign: 'center', borderBottom: '1px solid #ccc', py: 0.5, fontSize: '0.85rem' }}>
-                          {mp.nombre}
-                        </TableCell>
-                      </TableRow>
-                      {/* Descuento/Recargo row */}
-                      <TableRow>
-                        <TableCell sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#555' }}>Descuento/Recargo</TableCell>
-                        {PERIODOS.map(p => {
-                          const info = mp.periodos[p.key];
-                          if (!info?.disponible) return <TableCell key={p.key} align="center"><Typography variant="caption" color="text.secondary">NO APLICA</Typography></TableCell>;
-                          const pct = info.porcentaje || 0;
-                          return (
-                            <TableCell key={p.key} align="center">
-                              <Typography variant="body2" sx={{ fontWeight: 600, color: pct < 0 ? '#2E7D32' : pct > 0 ? '#E65100' : '#555' }}>
-                                {pct === 0 ? '0,00%' : `${pct > 0 ? '' : ''}${pct.toFixed(2).replace('.', ',')}%`}
-                              </Typography>
-                            </TableCell>
-                          );
-                        })}
-                      </TableRow>
-                      {/* A cobrar row */}
-                      <TableRow>
-                        <TableCell sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#555' }}>A cobrar</TableCell>
-                        {PERIODOS.map(p => {
-                          const info = mp.periodos[p.key];
-                          if (!info?.disponible) return <TableCell key={p.key} align="center"><Typography variant="caption" color="text.secondary">NO APLICA</Typography></TableCell>;
-                          const sub = getSubtotalForPeriod(p.key);
-                          const pct = info.porcentaje || 0;
-                          const total = sub + sub * (pct / 100);
-                          let finalTotal = total;
-                          if (descuentoSeleccionado) {
-                            const desc = config.descuentos.find(d => d.id === descuentoSeleccionado);
-                            if (desc) finalTotal -= finalTotal * (desc.porcentaje / 100);
-                          }
-                          return (
-                            <TableCell key={p.key} align="center">
-                              <Typography variant="body2" sx={{ fontWeight: 700 }}>{formatARS(finalTotal, cotizacion)}</Typography>
-                              <Typography variant="caption" sx={{ color: '#888' }}>{formatCurrency(finalTotal)}</Typography>
-                            </TableCell>
-                          );
-                        })}
-                      </TableRow>
-                    </React.Fragment>
+                    <TableCell key={p.key} align="center" sx={{ fontWeight: 700, color: '#0066CC' }}>
+                      {formatARS(sub, cotizacion)}
+                    </TableCell>
                   );
                 })}
-                {/* USD row at bottom */}
-                <TableRow sx={{ bgcolor: '#e8f5e9' }}>
-                  <TableCell sx={{ fontWeight: 700 }}>Subtotal USD</TableCell>
-                  {PERIODOS.map(p => (
-                    <TableCell key={p.key} align="center" sx={{ fontWeight: 700, color: '#0066CC' }}>
-                      {formatCurrency(getSubtotalForPeriod(p.key))}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              </TableBody>
-            </Table>
-          </TableContainer>
-          <Box sx={{ mt: 1, textAlign: 'right' }}>
-            <Typography variant="caption" color="text.secondary">USD {formatCurrency(cotizacion).replace('USD', '').trim()} = Cotización</Typography>
-          </Box>
+              </TableRow>
+            </TableBody>
+          </Table>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setMatrixOpen(false)}>Cerrar</Button>
-        </DialogActions>
       </Dialog>
     );
   };
