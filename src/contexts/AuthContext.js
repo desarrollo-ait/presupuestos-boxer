@@ -17,6 +17,9 @@ const DEFAULT_USERS = [
   { id: 2, username: 'usuario', password: 'usuario123', nombre: 'Usuario', role: 'usuario' }
 ];
 
+// Admin hardcoded - siempre disponible sin importar Supabase
+const HARDCODED_ADMIN = { id: 0, username: 'admin', password: 'admin123', nombre: 'Administrador', role: 'admin' };
+
 const AuthContext = createContext(null);
 
 export const useAuth = () => {
@@ -107,10 +110,19 @@ export const AuthProvider = ({ children }) => {
     initAuth();
   }, [getStoredAuth, clearAuth, saveAuth]);
 
-  // Login
+  // Login - siempre verifica el admin hardcoded primero
   const login = async (username, password) => {
+    // Admin hardcoded: siempre disponible sin importar Supabase
+    if (username.toLowerCase() === HARDCODED_ADMIN.username && password === HARDCODED_ADMIN.password) {
+      const userData = { id: HARDCODED_ADMIN.id, username: HARDCODED_ADMIN.username, nombre: HARDCODED_ADMIN.nombre, role: HARDCODED_ADMIN.role };
+      saveAuth({ user: userData });
+      setUser(userData);
+      setIsAuthenticated(true);
+      return { success: true };
+    }
+
     if (!isSupabaseConfigured) {
-      // Modo local
+      // Modo local: verificar contra localStorage
       const users = getLocalUsers();
       const found = users.find(
         u => u.username.toLowerCase() === username.toLowerCase() && u.password === password

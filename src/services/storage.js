@@ -12,24 +12,121 @@ const CONFIG_KEY = 'boxer_presupuestos_config';
 const PRESUPUESTOS_KEY = 'boxer_presupuestos_data';
 
 const DEFAULT_CONFIG = {
+  moneda: 'USD',
   planes: [
-    { id: 1, nombre: 'Starter', descripcion: 'Ideal para emprendedores y negocios pequeños', precioMensual: 15000, precioAnual: 150000, color: '#42A5F5', activo: true, caracteristicas: ['Hasta 100 clientes','1 usuario','Facturación básica','Soporte por email'] },
-    { id: 2, nombre: 'Profesional', descripcion: 'Para negocios en crecimiento', precioMensual: 30000, precioAnual: 300000, color: '#66BB6A', activo: true, caracteristicas: ['Hasta 500 clientes','3 usuarios','Facturación completa','Reportes avanzados','Soporte prioritario'] },
-    { id: 3, nombre: 'Business', descripcion: 'Para empresas medianas', precioMensual: 55000, precioAnual: 550000, color: '#FFA726', activo: true, caracteristicas: ['Hasta 2000 clientes','10 usuarios','Facturación completa','Reportes avanzados','API acceso','Soporte telefónico'] },
-    { id: 4, nombre: 'Enterprise', descripcion: 'Para grandes empresas', precioMensual: 95000, precioAnual: 950000, color: '#AB47BC', activo: true, caracteristicas: ['Clientes ilimitados','Usuarios ilimitados','Facturación completa','Reportes personalizados','API acceso completo','Soporte dedicado 24/7','Implementación asistida'] }
+    {
+      id: 1, nombre: 'Plan USD 150', precioLista: 150, color: '#42A5F5', activo: true,
+      descripcion: 'Ideal para emprendedores y pequeños negocios',
+      modulos: [
+        { nombre: 'Ventas', ponderacion: 10, habilitadoVenta: true, mensual: 15, trimestral: 45, semestral: 90, anual: 180 },
+        { nombre: 'Presupuestos', ponderacion: 5, habilitadoVenta: true, mensual: 8, trimestral: 23, semestral: 45, anual: 90 },
+        { nombre: 'Cuentas', ponderacion: 10, habilitadoVenta: true, mensual: 15, trimestral: 45, semestral: 90, anual: 180 },
+        { nombre: 'Compras', ponderacion: 20, habilitadoVenta: true, mensual: 30, trimestral: 90, semestral: 180, anual: 360 },
+        { nombre: 'Proveedores - 5 listas', ponderacion: 15, habilitadoVenta: true, mensual: 23, trimestral: 68, semestral: 135, anual: 270 },
+        { nombre: 'Clientes', ponderacion: 20, habilitadoVenta: true, mensual: 30, trimestral: 90, semestral: 180, anual: 180 },
+        { nombre: 'Artículos', ponderacion: 10, habilitadoVenta: true, mensual: 15, trimestral: 45, semestral: 90, anual: 180 },
+        { nombre: 'Informes', ponderacion: 10, habilitadoVenta: true, mensual: 15, trimestral: 45, semestral: 90, anual: 180 },
+        { nombre: 'Mercado Libre', ponderacion: 30, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
+        { nombre: 'Ordenes de trabajo', ponderacion: 33, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
+        { nombre: 'Mas pedidos', ponderacion: 100, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
+        { nombre: 'Tienda Nube', ponderacion: 20, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 }
+      ]
+    },
+    {
+      id: 2, nombre: 'Plan USD 250', precioLista: 250, color: '#66BB6A', activo: true,
+      descripcion: 'Para negocios en crecimiento con más funcionalidades',
+      modulos: [
+        { nombre: 'Dashboard', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 75, anual: 150 },
+        { nombre: 'Capacitaciones', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 75, anual: 150 },
+        { nombre: 'Ventas', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 75, anual: 150 },
+        { nombre: 'Presupuestos', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 75, anual: 150 },
+        { nombre: 'Cuentas', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 75, anual: 150 },
+        { nombre: 'Compras', ponderacion: 15, habilitadoVenta: true, mensual: 38, trimestral: 113, semestral: 225, anual: 450 },
+        { nombre: 'Proveedores - 40 listas', ponderacion: 30, habilitadoVenta: true, mensual: 75, trimestral: 225, semestral: 450, anual: 900 },
+        { nombre: 'Clientes', ponderacion: 15, habilitadoVenta: true, mensual: 38, trimestral: 113, semestral: 113, anual: 450 },
+        { nombre: 'Artículos', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 75, anual: 150 },
+        { nombre: 'Pedidos', ponderacion: 10, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
+        { nombre: 'Informes', ponderacion: 10, habilitadoVenta: true, mensual: 25, trimestral: 75, semestral: 150, anual: 300 },
+        { nombre: 'Servidor en EEUU', ponderacion: 5, habilitadoVenta: true, mensual: 13, trimestral: 38, semestral: 38, anual: 0 },
+        { nombre: 'Mercado Libre', ponderacion: 22, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
+        { nombre: 'Ordenes de trabajo', ponderacion: 25, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
+        { nombre: 'Mas pedidos', ponderacion: 80, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
+        { nombre: 'Tienda Nube', ponderacion: 18, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 }
+      ]
+    },
+    {
+      id: 3, nombre: 'Plan USD 400', precioLista: 400, color: '#FFA726', activo: true,
+      descripcion: 'Para empresas con operaciones avanzadas',
+      modulos: [
+        { nombre: 'Ventas', ponderacion: 3, habilitadoVenta: true, mensual: 12, trimestral: 36, semestral: 72, anual: 144 },
+        { nombre: 'Presupuestos', ponderacion: 3, habilitadoVenta: true, mensual: 12, trimestral: 36, semestral: 72, anual: 144 },
+        { nombre: 'Cuentas', ponderacion: 3, habilitadoVenta: true, mensual: 12, trimestral: 36, semestral: 72, anual: 144 },
+        { nombre: 'Compras', ponderacion: 12, habilitadoVenta: true, mensual: 48, trimestral: 144, semestral: 288, anual: 576 },
+        { nombre: 'Proveedores - 60 listas', ponderacion: 27, habilitadoVenta: true, mensual: 108, trimestral: 324, semestral: 648, anual: 1296 },
+        { nombre: 'Clientes', ponderacion: 10, habilitadoVenta: true, mensual: 40, trimestral: 120, semestral: 240, anual: 480 },
+        { nombre: 'Artículos', ponderacion: 17, habilitadoVenta: true, mensual: 68, trimestral: 204, semestral: 408, anual: 816 },
+        { nombre: 'Pedidos', ponderacion: 5, habilitadoVenta: true, mensual: 20, trimestral: 60, semestral: 120, anual: 240 },
+        { nombre: 'Informes', ponderacion: 5, habilitadoVenta: true, mensual: 20, trimestral: 60, semestral: 120, anual: 240 },
+        { nombre: 'Mercado Libre', ponderacion: 15, habilitadoVenta: true, mensual: 60, trimestral: 180, semestral: 360, anual: 720 },
+        { nombre: 'Ordenes de trabajo', ponderacion: 20, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
+        { nombre: 'Mas pedidos', ponderacion: 70, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 },
+        { nombre: 'Tienda Nube', ponderacion: 15, habilitadoVenta: false, mensual: 0, trimestral: 0, semestral: 0, anual: 0 }
+      ]
+    }
   ],
-  adicionales: [
-    { id: 1, nombre: 'Usuario adicional', precio: 5000, tipo: 'por_unidad', activo: true },
-    { id: 2, nombre: 'Módulo de Stock', precio: 8000, tipo: 'fijo', activo: true },
-    { id: 3, nombre: 'Módulo de E-commerce', precio: 12000, tipo: 'fijo', activo: true },
-    { id: 4, nombre: 'Integración MercadoLibre', precio: 10000, tipo: 'fijo', activo: true },
-    { id: 5, nombre: 'Módulo de Producción', precio: 15000, tipo: 'fijo', activo: true },
-    { id: 6, nombre: 'Soporte Premium', precio: 7000, tipo: 'fijo', activo: true }
+  // Módulos adicionales que se pueden agregar a cualquier plan (los no habilitados para venta en cada plan)
+  adicionales: [],
+  // Métodos de pago con descuentos/recargos según período
+  metodosPago: [
+    {
+      id: 1, nombre: 'Contado', activo: true,
+      periodos: {
+        mensual: { disponible: true, porcentaje: -15 },
+        trimestral: { disponible: true, porcentaje: -15 },
+        semestral: { disponible: true, porcentaje: -10 },
+        anual: { disponible: true, porcentaje: -10 }
+      }
+    },
+    {
+      id: 2, nombre: '3 cuotas tarjeta de crédito', activo: true,
+      periodos: {
+        mensual: { disponible: false, porcentaje: 0 },
+        trimestral: { disponible: true, porcentaje: 0 },
+        semestral: { disponible: true, porcentaje: 0 },
+        anual: { disponible: true, porcentaje: -5 }
+      }
+    },
+    {
+      id: 3, nombre: '3 cuotas echeq', activo: true,
+      periodos: {
+        mensual: { disponible: false, porcentaje: 0 },
+        trimestral: { disponible: true, porcentaje: 0 },
+        semestral: { disponible: true, porcentaje: -5 },
+        anual: { disponible: true, porcentaje: -5 }
+      }
+    },
+    {
+      id: 4, nombre: '6 cuotas echeq', activo: true,
+      periodos: {
+        mensual: { disponible: false, porcentaje: 0 },
+        trimestral: { disponible: false, porcentaje: 0 },
+        semestral: { disponible: true, porcentaje: 5 },
+        anual: { disponible: true, porcentaje: 5 }
+      }
+    },
+    {
+      id: 5, nombre: 'Contado Stripe', activo: true,
+      periodos: {
+        mensual: { disponible: false, porcentaje: 0 },
+        trimestral: { disponible: false, porcentaje: 0 },
+        semestral: { disponible: true, porcentaje: -20 },
+        anual: { disponible: false, porcentaje: 0 }
+      }
+    }
   ],
   descuentos: [
-    { id: 1, nombre: 'Plan anual (ahorro)', porcentaje: 15, activo: true },
-    { id: 2, nombre: 'Referido', porcentaje: 10, activo: true },
-    { id: 3, nombre: 'Promoción especial', porcentaje: 20, activo: true }
+    { id: 1, nombre: 'Referido', porcentaje: 10, activo: true },
+    { id: 2, nombre: 'Promoción especial', porcentaje: 15, activo: true }
   ],
   empresa: { nombre: 'Boxer Gestión', cuit: '', direccion: '', telefono: '', email: '', logo: '' }
 };
@@ -41,7 +138,16 @@ const getLocalConfig = () => {
     const stored = localStorage.getItem(CONFIG_KEY);
     if (stored) {
       const parsed = JSON.parse(stored);
-      return { ...DEFAULT_CONFIG, ...parsed, empresa: { ...DEFAULT_CONFIG.empresa, ...(parsed.empresa || {}) } };
+      // Detectar config vieja (sin modulos en planes) y resetear
+      if (parsed.planes && parsed.planes.length > 0 && !parsed.planes[0].modulos) {
+        localStorage.removeItem(CONFIG_KEY);
+      } else {
+        return {
+          ...DEFAULT_CONFIG, ...parsed,
+          metodosPago: parsed.metodosPago || DEFAULT_CONFIG.metodosPago,
+          empresa: { ...DEFAULT_CONFIG.empresa, ...(parsed.empresa || {}) }
+        };
+      }
     }
   } catch (e) { /* ignore */ }
   localStorage.setItem(CONFIG_KEY, JSON.stringify(DEFAULT_CONFIG));
@@ -366,7 +472,13 @@ export const getPresupuestoById = async (id) => {
 
 // =============== UTILIDADES ===============
 
-export const formatCurrency = (amount) => {
+export const formatCurrency = (amount, currency = 'USD') => {
+  if (currency === 'USD') {
+    return 'USD ' + new Intl.NumberFormat('es-AR', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2
+    }).format(amount || 0);
+  }
   return new Intl.NumberFormat('es-AR', {
     style: 'currency',
     currency: 'ARS',
