@@ -7,8 +7,8 @@ import { useNavigate } from 'react-router-dom';
 import {
   Container, Box, Typography, Paper, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, Chip, Button, TextField,
-  InputAdornment, IconButton, Dialog, DialogTitle, DialogContent,
-  DialogActions, Alert, Grid, Divider, useMediaQuery, useTheme,
+  InputAdornment, IconButton, Dialog, DialogContent,
+  DialogActions, Alert, Grid, useMediaQuery, useTheme,
   Card, CardContent, CardActions, Collapse
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
@@ -314,119 +314,205 @@ const Guardados = ({ onMenuToggle }) => {
         )}
       </Container>
 
-      {/* Dialog Detalle */}
-      <Dialog open={!!dialogDetalle} onClose={() => setDialogDetalle(null)} maxWidth="md" fullWidth>
-        {dialogDetalle && (
-          <>
-            <DialogTitle>
-              Presupuesto #{dialogDetalle.numero}
-              <Typography variant="body2" color="text.secondary">{formatDate(dialogDetalle.createdAt)}</Typography>
-            </DialogTitle>
-            <DialogContent>
-              <Grid container spacing={3}>
-                <Grid item xs={12} md={8}>
-                  <Box sx={{ mb: 2 }}>
-                    <Typography variant="subtitle2" sx={{ color: '#757575', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.75rem', mb: 1 }}>Plan</Typography>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <Box>
-                        <Typography variant="body1" sx={{ fontWeight: 600 }}>{dialogDetalle.plan?.nombre}</Typography>
-                        <Chip label={PERIODO_LABEL[dialogDetalle.plan?.periodo] || 'Mensual'} size="small" sx={{ mt: 0.5 }} />
-                      </Box>
-                      <Box sx={{ textAlign: 'right' }}>
-                        <Typography variant="body1" sx={{ fontWeight: 700 }}>{formatARS(dialogDetalle.subtotal || 0, dialogDetalle.cotizacionDolar || cotizacion)}</Typography>
-                        <Typography variant="caption" sx={{ color: '#9e9e9e' }}>{formatCurrency(dialogDetalle.subtotal || 0)}</Typography>
-                      </Box>
-                    </Box>
-                  </Box>
-                  <Divider sx={{ my: 2 }} />
-
-                  {(dialogDetalle.adicionales || dialogDetalle.modulos || []).length > 0 && (
-                    <Box sx={{ mb: 2 }}>
-                      <Typography variant="subtitle2" sx={{ color: '#757575', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.75rem', mb: 1 }}>Módulos</Typography>
-                      {(dialogDetalle.adicionales || dialogDetalle.modulos || []).map((a, idx) => (
-                        <Box key={idx} sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                          <Typography variant="body2">{a.nombre}</Typography>
-                          <Box sx={{ textAlign: 'right' }}>
-                            <Typography variant="body2" sx={{ fontWeight: 500 }}>{formatARS(a.precio || a.subtotal || 0, dialogDetalle.cotizacionDolar || cotizacion)}</Typography>
-                            <Typography variant="caption" sx={{ color: '#9e9e9e', display: 'block', fontSize: '0.65rem' }}>{formatCurrency(a.precio || a.subtotal || 0)}</Typography>
-                          </Box>
-                        </Box>
-                      ))}
-                      <Divider sx={{ my: 2 }} />
-                    </Box>
-                  )}
-
-                  {dialogDetalle.descuento && (
-                    <Box sx={{ mb: 2 }}>
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <Typography variant="body2" color="error">Descuento: {dialogDetalle.descuento.nombre} ({dialogDetalle.descuento.porcentaje}%)</Typography>
-                        <Typography variant="body2" color="error" sx={{ fontWeight: 500 }}>-{formatARS(dialogDetalle.descuentoMonto, dialogDetalle.cotizacionDolar || cotizacion)}</Typography>
-                      </Box>
-                      <Divider sx={{ my: 2 }} />
-                    </Box>
-                  )}
-
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Typography variant="h6" sx={{ fontWeight: 700 }}>TOTAL</Typography>
-                    <Box sx={{ textAlign: 'right' }}>
-                      <Typography variant="h5" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(dialogDetalle.total, dialogDetalle.cotizacionDolar || cotizacion)}</Typography>
-                      <Typography variant="body2" sx={{ color: '#9e9e9e' }}>{formatCurrency(dialogDetalle.total)}</Typography>
-                    </Box>
-                  </Box>
-                </Grid>
-
-                <Grid item xs={12} md={4}>
-                  <Paper sx={{ p: 2, bgcolor: '#FAFAFA', mb: 2 }}>
-                    <Typography variant="subtitle2" sx={{ color: '#757575', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.75rem', mb: 1.5 }}>Cliente</Typography>
-                    {dialogDetalle.cliente?.nombre && <Typography variant="body2" sx={{ mb: 0.5 }}><strong>Nombre:</strong> {dialogDetalle.cliente.nombre}</Typography>}
-                    {dialogDetalle.cliente?.empresa && <Typography variant="body2" sx={{ mb: 0.5 }}><strong>Empresa:</strong> {dialogDetalle.cliente.empresa}</Typography>}
-                    {dialogDetalle.cliente?.email && <Typography variant="body2" sx={{ mb: 0.5 }}><strong>Email:</strong> {dialogDetalle.cliente.email}</Typography>}
-                    {dialogDetalle.cliente?.telefono && <Typography variant="body2" sx={{ mb: 0.5 }}><strong>Teléfono:</strong> {dialogDetalle.cliente.telefono}</Typography>}
-                    {dialogDetalle.cliente?.notas && <Typography variant="body2" sx={{ mt: 1 }}><strong>Notas:</strong> {dialogDetalle.cliente.notas}</Typography>}
-                  </Paper>
-                  {(dialogDetalle.metodosPago?.length > 0 || dialogDetalle.metodoPago) && (
-                    <Paper sx={{ p: 2, bgcolor: '#FAFAFA', mb: 2 }}>
-                      <Typography variant="subtitle2" sx={{ color: '#757575', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.75rem', mb: 1 }}>Formas de Pago</Typography>
-                      {(dialogDetalle.metodosPago || [dialogDetalle.metodoPago].filter(Boolean)).map((mp, i) => (
-                        <Box key={i} sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
-                          <Typography variant="body2" sx={{ fontWeight: 600 }}>{mp.nombre}</Typography>
-                          {mp.total && <Typography variant="body2" sx={{ fontWeight: 600, color: '#0066CC' }}>{formatARS(mp.total, dialogDetalle.cotizacionDolar || cotizacion)}</Typography>}
-                        </Box>
-                      ))}
-                    </Paper>
-                  )}
-                  {dialogDetalle.cotizaciones?.length > 0 && (
-                    <Paper sx={{ p: 2, bgcolor: '#FAFAFA', mb: 2 }}>
-                      <Typography variant="subtitle2" sx={{ color: '#757575', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.75rem', mb: 1 }}>Cotizaciones ({dialogDetalle.cotizaciones.length})</Typography>
-                      {dialogDetalle.cotizaciones.map((c, i) => (
-                        <Box key={i} sx={{ mb: 0.5, pb: 0.5, borderBottom: '1px solid #eee' }}>
-                          <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                            <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem' }}>{c.plan.nombre} — {c.periodoLabel}</Typography>
-                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(c.total, dialogDetalle.cotizacionDolar || cotizacion)}</Typography>
-                          </Box>
-                        </Box>
-                      ))}
-                    </Paper>
-                  )}
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                    Vendedor: {dialogDetalle.creadoPor || '-'}
+      {/* Dialog Detalle — Redesign */}
+      <Dialog open={!!dialogDetalle} onClose={() => setDialogDetalle(null)} maxWidth="md" fullWidth
+        PaperProps={{ sx: { borderRadius: 3, overflow: 'hidden' } }}>
+        {dialogDetalle && (() => {
+          const d = dialogDetalle;
+          const cDolar = d.cotizacionDolar || cotizacion;
+          const modulos = d.adicionales || d.modulos || [];
+          const metodos = d.metodosPago || (d.metodoPago ? [d.metodoPago] : []);
+          const cotizacionesArr = d.cotizaciones || [];
+          // Build all options: main + additional cotizaciones
+          const opciones = [];
+          if (d.plan) {
+            opciones.push({ plan: d.plan, periodo: d.plan?.periodo, modulos, metodosPago: metodos, total: d.total, descuento: d.descuento, descuentoMonto: d.descuentoMonto, subtotal: d.subtotal });
+          }
+          cotizacionesArr.forEach(c => opciones.push({ plan: c.plan, periodo: c.periodo, periodoLabel: c.periodoLabel, modulos: c.modulos || [], metodosPago: c.metodosPago || [], total: c.total, descuento: c.descuento }));
+          return (
+            <>
+              {/* Header bar */}
+              <Box sx={{ px: 3, py: 2, bgcolor: '#18181b', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Box>
+                  <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '1.1rem', lineHeight: 1.2 }}>
+                    Presupuesto #{d.numero}
                   </Typography>
-                  {dialogDetalle.cotizacionDolar && (
-                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                      Cotización: ${dialogDetalle.cotizacionDolar} ARS/USD
-                    </Typography>
+                  <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.6)' }}>
+                    {formatDate(d.createdAt)} · {d.creadoPor || 'Sistema'}
+                  </Typography>
+                </Box>
+                <Box sx={{ display: 'flex', gap: 0.5 }}>
+                  <IconButton size="small" onClick={() => handleDescargarPDF(d)} sx={{ color: '#fff' }} title="PDF"><PictureAsPdfIcon fontSize="small" /></IconButton>
+                  <IconButton size="small" onClick={() => handleWhatsApp(d)} sx={{ color: '#25D366' }} title="WhatsApp"><WhatsAppIcon fontSize="small" /></IconButton>
+                  <IconButton size="small" onClick={() => handleEmail(d)} sx={{ color: '#90caf9' }} title="Email"><EmailIcon fontSize="small" /></IconButton>
+                </Box>
+              </Box>
+
+              <DialogContent sx={{ p: 0 }}>
+                {/* Cliente strip */}
+                <Box sx={{ px: 3, py: 1.5, bgcolor: '#f8f9fa', borderBottom: '1px solid #eee', display: 'flex', flexWrap: 'wrap', gap: 3 }}>
+                  {d.cliente?.nombre && (
+                    <Box>
+                      <Typography variant="caption" sx={{ color: '#999', fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Cliente</Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>{d.cliente.nombre}</Typography>
+                    </Box>
                   )}
-                </Grid>
-              </Grid>
-            </DialogContent>
-            <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
-              <Button onClick={() => handleDescargarPDF(dialogDetalle)} startIcon={<PictureAsPdfIcon />}>PDF</Button>
-              <Button onClick={() => handleWhatsApp(dialogDetalle)} startIcon={<WhatsAppIcon />} sx={{ color: '#25D366' }}>WhatsApp</Button>
-              <Button onClick={() => handleEmail(dialogDetalle)} startIcon={<EmailIcon />} sx={{ color: '#1976d2' }}>Email</Button>
-              <Button onClick={() => setDialogDetalle(null)} sx={{ ml: 'auto' }}>Cerrar</Button>
-            </DialogActions>
-          </>
-        )}
+                  {d.cliente?.empresa && (
+                    <Box>
+                      <Typography variant="caption" sx={{ color: '#999', fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Empresa</Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>{d.cliente.empresa}</Typography>
+                    </Box>
+                  )}
+                  {d.cliente?.telefono && (
+                    <Box>
+                      <Typography variant="caption" sx={{ color: '#999', fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Teléfono</Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>{d.cliente.telefono}</Typography>
+                    </Box>
+                  )}
+                  {d.cliente?.email && (
+                    <Box>
+                      <Typography variant="caption" sx={{ color: '#999', fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Email</Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>{d.cliente.email}</Typography>
+                    </Box>
+                  )}
+                </Box>
+
+                {/* Options sections */}
+                <Box sx={{ px: 3, py: 2 }}>
+                  {opciones.map((opt, idx) => {
+                    const pLabel = opt.periodoLabel || PERIODO_LABEL[opt.periodo] || 'Mensual';
+                    const optModulos = opt.modulos || [];
+                    const optMetodos = opt.metodosPago || [];
+                    return (
+                      <Paper key={idx} variant="outlined" sx={{ mb: 2, borderRadius: 2, overflow: 'hidden' }}>
+                        {/* Option header */}
+                        <Box sx={{ px: 2, py: 1, bgcolor: '#0066CC', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <Typography variant="body2" sx={{ fontWeight: 700, color: '#fff', fontSize: '0.82rem' }}>
+                            OPCIÓN {idx + 1}
+                          </Typography>
+                          <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.85)', fontSize: '0.8rem' }}>
+                            {opt.plan?.nombre} — {pLabel}
+                          </Typography>
+                        </Box>
+
+                        <Box sx={{ px: 2, py: 1.5 }}>
+                          {/* Módulos */}
+                          {optModulos.length > 0 && (
+                            <Box sx={{ mb: 1.5 }}>
+                              <Typography variant="caption" sx={{ color: '#999', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.65rem', letterSpacing: '0.05em' }}>
+                                Módulos incluidos
+                              </Typography>
+                              <Typography variant="body2" sx={{ mt: 0.3, fontSize: '0.8rem', color: '#444', lineHeight: 1.4 }}>
+                                {optModulos.map(m => m.nombre).join('  ·  ')}
+                              </Typography>
+                            </Box>
+                          )}
+
+                          {/* Descuento */}
+                          {opt.descuento && opt.descuento.porcentaje > 0 && (
+                            <Typography variant="caption" sx={{ color: '#2E7D32', fontWeight: 600, display: 'block', mb: 1 }}>
+                              Descuento: {opt.descuento.nombre} (-{opt.descuento.porcentaje}%)
+                            </Typography>
+                          )}
+
+                          {/* Formas de pago table */}
+                          {optMetodos.length > 0 && (
+                            <Box sx={{ mb: 1 }}>
+                              <Typography variant="caption" sx={{ color: '#999', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.65rem', letterSpacing: '0.05em', mb: 0.5, display: 'block' }}>
+                                Formas de inversión
+                              </Typography>
+                              <Table size="small" sx={{ '& td, & th': { py: 0.4, px: 1, border: 'none' } }}>
+                                <TableHead>
+                                  <TableRow sx={{ borderBottom: '1px solid #eee' }}>
+                                    <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', color: '#999' }}>Forma de Pago</TableCell>
+                                    <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.7rem', color: '#999' }}>Total</TableCell>
+                                    <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.7rem', color: '#999' }}>Cuota</TableCell>
+                                    <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.7rem', color: '#999' }}>%</TableCell>
+                                  </TableRow>
+                                </TableHead>
+                                <TableBody>
+                                  {optMetodos.map((mp, mi) => {
+                                    const mpTotal = mp.total || opt.total || 0;
+                                    const pct = mp.porcentaje || 0;
+                                    const cuotasMatch = mp.nombre.match(/(\d+)\s*cuota/i);
+                                    const numCuotas = cuotasMatch ? parseInt(cuotasMatch[1]) : 0;
+                                    const valorCuota = numCuotas > 0 ? mpTotal / numCuotas : 0;
+                                    return (
+                                      <TableRow key={mi} sx={{ '&:not(:last-child)': { borderBottom: '1px solid #f5f5f5' } }}>
+                                        <TableCell sx={{ fontSize: '0.8rem', fontWeight: 500 }}>{mp.nombre}</TableCell>
+                                        <TableCell align="right">
+                                          <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.82rem', color: '#0066CC' }}>
+                                            {formatARS(mpTotal, cDolar)}
+                                          </Typography>
+                                          <Typography variant="caption" sx={{ color: '#bbb', fontSize: '0.62rem', display: 'block' }}>
+                                            {formatCurrency(mpTotal)}
+                                          </Typography>
+                                        </TableCell>
+                                        <TableCell align="right">
+                                          {numCuotas > 0 ? (
+                                            <Typography variant="body2" sx={{ fontSize: '0.78rem', color: '#555' }}>
+                                              {numCuotas}x {formatARS(valorCuota, cDolar)}
+                                            </Typography>
+                                          ) : (
+                                            <Typography variant="body2" sx={{ fontSize: '0.78rem', color: '#ccc' }}>—</Typography>
+                                          )}
+                                        </TableCell>
+                                        <TableCell align="right">
+                                          {pct !== 0 ? (
+                                            <Chip label={`${pct > 0 ? '+' : ''}${pct}%`} size="small"
+                                              sx={{ height: 20, fontSize: '0.65rem', fontWeight: 700,
+                                                bgcolor: pct < 0 ? '#e8f5e9' : '#fff3e0',
+                                                color: pct < 0 ? '#2E7D32' : '#E65100' }} />
+                                          ) : (
+                                            <Typography variant="body2" sx={{ fontSize: '0.78rem', color: '#ccc' }}>—</Typography>
+                                          )}
+                                        </TableCell>
+                                      </TableRow>
+                                    );
+                                  })}
+                                </TableBody>
+                              </Table>
+                            </Box>
+                          )}
+
+                          {/* Option total when no payment methods */}
+                          {optMetodos.length === 0 && (
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', pt: 1, borderTop: '1px solid #eee' }}>
+                              <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>Total</Typography>
+                              <Box sx={{ textAlign: 'right' }}>
+                                <Typography variant="body1" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(opt.total, cDolar)}</Typography>
+                                <Typography variant="caption" sx={{ color: '#999' }}>{formatCurrency(opt.total)}</Typography>
+                              </Box>
+                            </Box>
+                          )}
+                        </Box>
+                      </Paper>
+                    );
+                  })}
+
+                  {/* Notes */}
+                  {d.cliente?.notas && (
+                    <Box sx={{ mt: 1, p: 1.5, bgcolor: '#fffde7', borderRadius: 1, border: '1px solid #fff9c4' }}>
+                      <Typography variant="caption" sx={{ color: '#999', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.65rem' }}>Notas</Typography>
+                      <Typography variant="body2" sx={{ mt: 0.3, fontSize: '0.82rem' }}>{d.cliente.notas}</Typography>
+                    </Box>
+                  )}
+
+                  {/* Footer meta */}
+                  <Box sx={{ mt: 1.5, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+                    {d.cotizacionDolar && (
+                      <Typography variant="caption" sx={{ color: '#bbb' }}>Cotización: ${d.cotizacionDolar} ARS/USD</Typography>
+                    )}
+                  </Box>
+                </Box>
+              </DialogContent>
+
+              <DialogActions sx={{ px: 3, py: 1.5, borderTop: '1px solid #eee' }}>
+                <Button onClick={() => setDialogDetalle(null)} variant="outlined" size="small" sx={{ ml: 'auto', textTransform: 'none' }}>Cerrar</Button>
+              </DialogActions>
+            </>
+          );
+        })()}
       </Dialog>
     </Box>
   );
