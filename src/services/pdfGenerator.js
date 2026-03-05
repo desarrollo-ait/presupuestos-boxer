@@ -32,13 +32,18 @@ const loadHeaderImage = () => {
   });
 };
 
-const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, cliente, calculos, empresa, numero, cotizacionDolar }) => {
+const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, metodosPago, cliente, calculos, empresa, numero, cotizacionDolar, cotizaciones }) => {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
   const centerX = pageWidth / 2;
+  const margin = 20;
+  const contentW = pageWidth - margin * 2;
   const cotiz = cotizacionDolar || 1200;
   const fecha = new Date().toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const fechaVencimiento = new Date(Date.now() + 30 * 86400000).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  // Combine metodosPago array with legacy metodoPago
+  const allMetodosPago = metodosPago && metodosPago.length > 0 ? metodosPago : (metodoPago ? [metodoPago] : []);
   let y = 0;
 
   // ===== HEADER con imagen =====
@@ -74,7 +79,7 @@ const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, cli
   y += 15;
 
   // ===== Datos empresa y cliente lado a lado =====
-  const colLeft = 20;
+  const colLeft = margin;
   const colRight = pageWidth / 2 + 10;
   let yLeft = y, yRight = y;
 
@@ -102,164 +107,213 @@ const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, cli
     if (cliente.telefono) { doc.text(`Tel: ${cliente.telefono}`, colRight, yRight); yRight += 4; }
   }
 
-  y = Math.max(yLeft, yRight) + 8;
+  y = Math.max(yLeft, yRight) + 5;
   doc.setDrawColor(200, 200, 200);
-  doc.line(20, y, pageWidth - 20, y);
-  y += 10;
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 8;
 
-  // ===== Plan y módulos (SIN precios individuales) =====
+  // ===== Plan y modulos =====
   const planNombre = plan?.nombre || 'Plan';
   const periodos = { mensual: 'Mensual', trimestral: 'Trimestral', semestral: 'Semestral', anual: 'Anual' };
   const periodoLabel = periodos[periodo] || periodo;
 
-  doc.setFontSize(14);
+  doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(55, 81, 207);
   doc.text(planNombre, centerX, y, { align: 'center' });
-  y += 7;
+  y += 6;
 
-  doc.setFontSize(10);
+  doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 100, 100);
   doc.text(`Servicio ${periodoLabel.toUpperCase()}`, centerX, y, { align: 'center' });
-  y += 8;
+  y += 7;
 
-  // Lista de módulos incluidos (solo nombres, sin precios)
+  // Modules as inline list
   if (adicionales && adicionales.length > 0) {
-    doc.setFontSize(9);
+    doc.setFontSize(8);
     doc.setTextColor(60, 60, 60);
     doc.setFont('helvetica', 'bold');
-    doc.text('Módulos incluidos:', 20, y);
-    y += 5;
+    doc.text('Incluye:', margin, y);
     doc.setFont('helvetica', 'normal');
-
-    const modNames = adicionales.map(a => a.nombre);
-    const modText = modNames.join('  ·  ');
-    const lines = doc.splitTextToSize(modText, pageWidth - 40);
-    doc.text(lines, 20, y);
-    y += lines.length * 4.5 + 5;
+    const modText = adicionales.map(a => a.nombre).join('  \u00b7  ');
+    const lines = doc.splitTextToSize(modText, contentW - 20);
+    doc.text(lines, margin + 18, y);
+    y += lines.length * 4 + 4;
   }
 
-  // ===== TOTAL principal (centrado, grande) =====
+  // ===== TOTAL box =====
+  const boxH = 24;
   doc.setDrawColor(55, 81, 207);
   doc.setLineWidth(0.5);
-  doc.roundedRect(25, y, pageWidth - 50, 30, 3, 3, 'S');
+  doc.roundedRect(margin, y, contentW, boxH, 3, 3, 'S');
 
-  doc.setFontSize(10);
+  doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(80, 80, 80);
-  doc.text(`INVERSIÓN ${periodoLabel.toUpperCase()}:`, centerX, y + 9, { align: 'center' });
+  doc.text(`INVERSI\u00d3N ${periodoLabel.toUpperCase()}:`, centerX, y + 8, { align: 'center' });
 
-  doc.setFontSize(20);
+  doc.setFontSize(16);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(55, 81, 207);
-  doc.text(fmtUSD(calculos?.total || 0), centerX, y + 20, { align: 'center' });
+  doc.text(fmtUSD(calculos?.total || 0), centerX, y + 17, { align: 'center' });
 
-  doc.setFontSize(10);
+  doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(130, 130, 130);
-  doc.text(fmtARS(calculos?.total || 0, cotiz), centerX, y + 27, { align: 'center' });
+  doc.text(fmtARS(calculos?.total || 0, cotiz), centerX, y + 22, { align: 'center' });
 
-  y += 38;
+  y += boxH + 5;
 
-  // ===== Descuento (si aplica) =====
+  // Descuento
   if (descuento && calculos?.descuento > 0) {
-    doc.setFontSize(9);
+    doc.setFontSize(8);
     doc.setTextColor(34, 139, 34);
     doc.setFont('helvetica', 'normal');
-    doc.text(`Descuento aplicado: ${descuento.nombre} (-${descuento.porcentaje}%) — Ahorro: ${fmtUSD(calculos.descuento)}`, centerX, y, { align: 'center' });
-    y += 8;
+    doc.text(`Descuento: ${descuento.nombre} (-${descuento.porcentaje}%) \u2014 Ahorro: ${fmtUSD(calculos.descuento)}`, centerX, y, { align: 'center' });
+    y += 6;
   }
 
-  // ===== FORMAS DE INVERSIÓN (método de pago) =====
-  if (metodoPago) {
-    y += 5;
-    // Título naranja estilo screenshot
+  // ===== FORMAS DE INVERSI\u00d3N (multiple payment methods) =====
+  if (allMetodosPago.length > 0) {
+    y += 3;
     doc.setFillColor(230, 126, 34);
-    doc.roundedRect(centerX - 45, y - 5, 90, 10, 2, 2, 'F');
-    doc.setFontSize(11);
+    const bannerW = 90;
+    doc.roundedRect(centerX - bannerW / 2, y - 4, bannerW, 9, 2, 2, 'F');
+    doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(255, 255, 255);
-    doc.text('FORMAS DE INVERSIÓN', centerX, y + 2, { align: 'center' });
-    y += 14;
+    doc.text('FORMAS DE INVERSI\u00d3N', centerX, y + 2, { align: 'center' });
+    y += 12;
+
+    allMetodosPago.forEach((mp) => {
+      const totalConPago = mp.total || calculos?.total || 0;
+      const metodoNombre = mp.nombre.toUpperCase();
+
+      // Separator line between methods
+      doc.setDrawColor(220, 220, 220);
+      doc.setLineWidth(0.2);
+      doc.line(margin + 20, y - 2, pageWidth - margin - 20, y - 2);
+
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(0, 0, 0);
+      doc.text(metodoNombre, centerX, y + 2, { align: 'center' });
+      y += 8;
+
+      doc.setFontSize(12);
+      doc.setTextColor(55, 81, 207);
+      doc.text(fmtARS(totalConPago, cotiz), centerX, y, { align: 'center' });
+      y += 4;
+      doc.setFontSize(8);
+      doc.setTextColor(130, 130, 130);
+      doc.text(`(${fmtUSD(totalConPago)})`, centerX, y, { align: 'center' });
+      y += 5;
+
+      // Installments
+      const cuotasMatch = mp.nombre.match(/(\d+)\s*cuota/i);
+      if (cuotasMatch) {
+        const numCuotas = parseInt(cuotasMatch[1]);
+        const valorCuota = totalConPago / numCuotas;
+        doc.setFontSize(9);
+        doc.setTextColor(0, 0, 0);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`C/CUOTA: ${fmtUSD(valorCuota)}  (${fmtARS(valorCuota, cotiz)})`, centerX, y, { align: 'center' });
+        y += 5;
+      }
+
+      if (mp.porcentaje && mp.porcentaje !== 0) {
+        doc.setFontSize(7);
+        doc.setTextColor(150, 150, 150);
+        const signo = mp.porcentaje > 0 ? '+' : '';
+        doc.text(`${signo}${mp.porcentaje}% incluido`, centerX, y, { align: 'center' });
+        y += 4;
+      }
+
+      y += 3;
+    });
+  }
+
+  // ===== Cotizaci\u00f3n =====
+  y += 2;
+  doc.setFontSize(7);
+  doc.setTextColor(150, 150, 150);
+  doc.text(`Cotizaci\u00f3n d\u00f3lar: $${cotiz} ARS/USD`, centerX, y, { align: 'center' });
+  y += 5;
+
+  // ===== Validez banner =====
+  y += 2;
+  doc.setFillColor(55, 81, 207);
+  doc.roundedRect(margin, y, contentW, 9, 2, 2, 'F');
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(255, 255, 255);
+  doc.text(`COTIZACI\u00d3N V\u00c1LIDA HASTA EL ${fechaVencimiento}`, centerX, y + 6, { align: 'center' });
+  y += 15;
+
+  // ===== Cotizaciones adicionales (multi-cotizaci\u00f3n) =====
+  if (cotizaciones && cotizaciones.length > 0) {
+    // Check if we need a new page
+    if (y > pageHeight - 80) { doc.addPage(); y = 20; }
 
     doc.setFontSize(11);
     doc.setFont('helvetica', 'bold');
-    doc.setTextColor(0, 0, 0);
-    const metodoNombre = metodoPago.nombre.toUpperCase();
-    const totalConPago = calculos?.total || 0;
-
-    // Método de pago con total
-    doc.text(`${metodoNombre}:`, centerX, y, { align: 'center' });
-    y += 7;
-    doc.setFontSize(13);
     doc.setTextColor(55, 81, 207);
-    doc.text(fmtARS(totalConPago, cotiz), centerX, y, { align: 'center' });
-    y += 5;
-    doc.setFontSize(9);
-    doc.setTextColor(130, 130, 130);
-    doc.text(`(${fmtUSD(totalConPago)})`, centerX, y, { align: 'center' });
-    y += 7;
+    doc.text('OPCIONES ADICIONALES', centerX, y, { align: 'center' });
+    y += 8;
 
-    // Si tiene cuotas (detectar del nombre)
-    const cuotasMatch = metodoPago.nombre.match(/(\d+)\s*cuota/i);
-    if (cuotasMatch) {
-      const numCuotas = parseInt(cuotasMatch[1]);
-      const valorCuota = totalConPago / numCuotas;
-      doc.setFontSize(10);
-      doc.setTextColor(0, 0, 0);
+    cotizaciones.forEach((cot, idx) => {
+      if (y > pageHeight - 50) { doc.addPage(); y = 20; }
+
+      doc.setDrawColor(55, 81, 207);
+      doc.setLineWidth(0.3);
+      doc.roundedRect(margin, y, contentW, 22, 2, 2, 'S');
+
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(55, 81, 207);
+      doc.text(`Opci\u00f3n ${idx + 1}: ${cot.plan.nombre} \u2014 ${cot.periodoLabel}`, margin + 4, y + 7);
+
+      doc.setFontSize(8);
       doc.setFont('helvetica', 'normal');
-      doc.text(`C/CUOTA: ${fmtUSD(valorCuota)}  (${fmtARS(valorCuota, cotiz)})`, centerX, y, { align: 'center' });
-      y += 8;
-    }
+      doc.setTextColor(80, 80, 80);
+      const mods = (cot.modulos || []).map(m => m.nombre).join(' \u00b7 ');
+      const modLines = doc.splitTextToSize(mods, contentW - 60);
+      doc.text(modLines, margin + 4, y + 13);
 
-    if (metodoPago.porcentaje && metodoPago.porcentaje !== 0) {
+      doc.setFontSize(12);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(55, 81, 207);
+      doc.text(fmtUSD(cot.total), pageWidth - margin - 4, y + 10, { align: 'right' });
       doc.setFontSize(8);
       doc.setTextColor(130, 130, 130);
-      const signo = metodoPago.porcentaje > 0 ? '+' : '';
-      doc.text(`Financiación: ${signo}${metodoPago.porcentaje}% incluido`, centerX, y, { align: 'center' });
-      y += 6;
-    }
+      doc.text(fmtARS(cot.total, cotiz), pageWidth - margin - 4, y + 16, { align: 'right' });
+
+      y += 27;
+    });
   }
-
-  // ===== Cotización =====
-  y += 5;
-  doc.setFontSize(8);
-  doc.setTextColor(150, 150, 150);
-  doc.text(`Cotización dólar: $${cotiz} ARS/USD`, centerX, y, { align: 'center' });
-  y += 6;
-
-  // ===== Validez (banner) =====
-  y += 3;
-  doc.setFillColor(55, 81, 207);
-  doc.roundedRect(25, y, pageWidth - 50, 10, 2, 2, 'F');
-  doc.setFontSize(9);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(255, 255, 255);
-  doc.text(`COTIZACIÓN Y PROMOCIÓN VÁLIDA HASTA EL ${fechaVencimiento}`, centerX, y + 7, { align: 'center' });
-  y += 18;
 
   // ===== Notas =====
   if (cliente?.notas) {
+    if (y > pageHeight - 40) { doc.addPage(); y = 20; }
     doc.setTextColor(100, 100, 100);
-    doc.setFontSize(9);
+    doc.setFontSize(8);
     doc.setFont('helvetica', 'bold');
-    doc.text('Notas:', 20, y);
+    doc.text('Notas:', margin, y);
     doc.setFont('helvetica', 'normal');
-    y += 5;
-    const lines = doc.splitTextToSize(cliente.notas, pageWidth - 40);
-    doc.text(lines, 20, y);
+    y += 4;
+    const lines = doc.splitTextToSize(cliente.notas, contentW);
+    doc.text(lines, margin, y);
   }
 
   // ===== Footer =====
-  const pageHeight = doc.internal.pageSize.getHeight();
   doc.setDrawColor(200, 200, 200);
-  doc.line(20, pageHeight - 20, pageWidth - 20, pageHeight - 20);
+  doc.line(margin, pageHeight - 18, pageWidth - margin, pageHeight - 18);
   doc.setTextColor(150, 150, 150);
-  doc.setFontSize(8);
+  doc.setFontSize(7);
   doc.setFont('helvetica', 'normal');
-  doc.text('Presupuesto generado por Boxer Gestión', 20, pageHeight - 14);
-  doc.text(`Fecha: ${fecha}`, pageWidth - 20, pageHeight - 14, { align: 'right' });
+  doc.text('Presupuesto generado por Boxer Gesti\u00f3n', margin, pageHeight - 12);
+  doc.text(`Fecha: ${fecha}`, pageWidth - margin, pageHeight - 12, { align: 'right' });
 
   const fileName = numero
     ? `Presupuesto_${numero}_${planNombre}.pdf`

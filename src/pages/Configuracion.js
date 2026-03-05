@@ -7,7 +7,7 @@ import {
   Container, Paper, Typography, Box, TextField, Button, Alert,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   Chip, IconButton, Dialog, DialogTitle, DialogContent, DialogActions,
-  Tabs, Tab, Grid, Divider, useMediaQuery, useTheme, InputAdornment
+  Tabs, Tab, Grid, Divider, useMediaQuery, useTheme, InputAdornment, Switch
 } from '@mui/material';
 import CategoryIcon from '@mui/icons-material/Category';
 import PaymentIcon from '@mui/icons-material/Payment';
@@ -16,8 +16,10 @@ import BusinessIcon from '@mui/icons-material/Business';
 import MenuIcon from '@mui/icons-material/Menu';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
+import AddIcon from '@mui/icons-material/Add';
+import DeleteIcon from '@mui/icons-material/Delete';
 import {
-  getConfig, saveDescuento, deleteDescuento, saveEmpresa, saveCotizacion, formatCurrency
+  getConfig, saveDescuento, deleteDescuento, saveEmpresa, saveCotizacion, savePlan, formatCurrency
 } from '../services/storage';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -359,7 +361,7 @@ const Configuracion = ({ onMenuToggle }) => {
         )}
       </Container>
 
-      {/* ===== DIALOG: DETALLE PLAN ===== */}
+      {/* ===== DIALOG: DETALLE/EDITAR PLAN ===== */}
       <Dialog open={!!planDetalle} onClose={() => setPlanDetalle(null)} maxWidth="lg" fullWidth>
         {planDetalle && (
           <>
@@ -367,6 +369,7 @@ const Configuracion = ({ onMenuToggle }) => {
               <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: planDetalle.color }} />
               {planDetalle.nombre}
               <Chip label={`Lista: ${formatCurrency(planDetalle.precioLista)}/mes`} size="small" sx={{ ml: 1 }} />
+              {isAdmin && <Chip label="Editable" size="small" color="primary" variant="outlined" sx={{ ml: 'auto' }} />}
             </DialogTitle>
             <DialogContent>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{planDetalle.descripcion}</Typography>
@@ -375,44 +378,83 @@ const Configuracion = ({ onMenuToggle }) => {
                   <TableHead>
                     <TableRow>
                       <TableCell sx={{ fontWeight: 600 }}>Módulo</TableCell>
-                      <TableCell sx={{ fontWeight: 600 }} align="center">Ponderación</TableCell>
                       <TableCell sx={{ fontWeight: 600 }} align="center">Venta</TableCell>
                       <TableCell sx={{ fontWeight: 600 }} align="right">Mensual</TableCell>
                       <TableCell sx={{ fontWeight: 600 }} align="right">Trimestral</TableCell>
                       <TableCell sx={{ fontWeight: 600 }} align="right">Semestral</TableCell>
                       <TableCell sx={{ fontWeight: 600 }} align="right">Anual</TableCell>
+                      {isAdmin && <TableCell sx={{ fontWeight: 600 }} align="center"></TableCell>}
                     </TableRow>
                   </TableHead>
                   <TableBody>
                     {(planDetalle.modulos || []).map((mod, idx) => (
                       <TableRow key={idx} sx={{ opacity: mod.habilitadoVenta ? 1 : 0.5 }}>
-                        <TableCell><Typography variant="body2" sx={{ fontWeight: mod.habilitadoVenta ? 600 : 400 }}>{mod.nombre}</Typography></TableCell>
-                        <TableCell align="center">{mod.ponderacion}%</TableCell>
-                        <TableCell align="center">
-                          {mod.habilitadoVenta
-                            ? <CheckCircleIcon sx={{ fontSize: 18, color: '#2E7D32' }} />
-                            : <CancelIcon sx={{ fontSize: 18, color: '#e0e0e0' }} />}
+                        <TableCell>
+                          {isAdmin ? (
+                            <TextField size="small" value={mod.nombre} variant="standard"
+                              onChange={e => { const m = [...planDetalle.modulos]; m[idx] = { ...m[idx], nombre: e.target.value }; setPlanDetalle({ ...planDetalle, modulos: m }); }}
+                              sx={{ '& input': { fontSize: '0.85rem', fontWeight: mod.habilitadoVenta ? 600 : 400 } }} />
+                          ) : (
+                            <Typography variant="body2" sx={{ fontWeight: mod.habilitadoVenta ? 600 : 400 }}>{mod.nombre}</Typography>
+                          )}
                         </TableCell>
-                        <TableCell align="right">{mod.mensual > 0 ? formatCurrency(mod.mensual) : '—'}</TableCell>
-                        <TableCell align="right">{mod.trimestral > 0 ? formatCurrency(mod.trimestral) : '—'}</TableCell>
-                        <TableCell align="right">{mod.semestral > 0 ? formatCurrency(mod.semestral) : '—'}</TableCell>
-                        <TableCell align="right">{mod.anual > 0 ? formatCurrency(mod.anual) : '—'}</TableCell>
+                        <TableCell align="center">
+                          {isAdmin ? (
+                            <Switch checked={!!mod.habilitadoVenta} size="small"
+                              onChange={e => { const m = [...planDetalle.modulos]; m[idx] = { ...m[idx], habilitadoVenta: e.target.checked }; setPlanDetalle({ ...planDetalle, modulos: m }); }} />
+                          ) : (
+                            mod.habilitadoVenta ? <CheckCircleIcon sx={{ fontSize: 18, color: '#2E7D32' }} /> : <CancelIcon sx={{ fontSize: 18, color: '#e0e0e0' }} />
+                          )}
+                        </TableCell>
+                        {['mensual', 'trimestral', 'semestral', 'anual'].map(per => (
+                          <TableCell key={per} align="right">
+                            {isAdmin ? (
+                              <TextField size="small" type="number" value={mod[per] || ''} variant="standard"
+                                onChange={e => { const m = [...planDetalle.modulos]; m[idx] = { ...m[idx], [per]: parseFloat(e.target.value) || 0 }; setPlanDetalle({ ...planDetalle, modulos: m }); }}
+                                sx={{ width: 70, '& input': { fontSize: '0.8rem', textAlign: 'right' } }} />
+                            ) : (
+                              mod[per] > 0 ? formatCurrency(mod[per]) : '—'
+                            )}
+                          </TableCell>
+                        ))}
+                        {isAdmin && (
+                          <TableCell align="center">
+                            <IconButton size="small" color="error" onClick={() => {
+                              const m = planDetalle.modulos.filter((_, i) => i !== idx);
+                              setPlanDetalle({ ...planDetalle, modulos: m });
+                            }}><DeleteIcon fontSize="small" /></IconButton>
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))}
                     <TableRow>
-                      <TableCell colSpan={3} sx={{ fontWeight: 700 }}>Total (módulos habilitados)</TableCell>
+                      <TableCell colSpan={2} sx={{ fontWeight: 700 }}>Total (habilitados)</TableCell>
                       {['mensual', 'trimestral', 'semestral', 'anual'].map(per => (
                         <TableCell key={per} align="right" sx={{ fontWeight: 700, color: planDetalle.color }}>
                           {formatCurrency((planDetalle.modulos || []).filter(m => m.habilitadoVenta).reduce((s, m) => s + (m[per] || 0), 0))}
                         </TableCell>
                       ))}
+                      {isAdmin && <TableCell />}
                     </TableRow>
                   </TableBody>
                 </Table>
               </TableContainer>
+              {isAdmin && (
+                <Button startIcon={<AddIcon />} sx={{ mt: 1 }} onClick={() => {
+                  const newMod = { nombre: 'Nuevo módulo', ponderacion: 10, habilitadoVenta: true, mensual: 0, trimestral: 0, semestral: 0, anual: 0 };
+                  setPlanDetalle({ ...planDetalle, modulos: [...(planDetalle.modulos || []), newMod] });
+                }}>Agregar módulo</Button>
+              )}
             </DialogContent>
             <DialogActions>
               <Button onClick={() => setPlanDetalle(null)}>Cerrar</Button>
+              {isAdmin && (
+                <Button variant="contained" onClick={async () => {
+                  const result = await savePlan(planDetalle);
+                  if (result.success) { await cargarDatos(); setPlanDetalle(null); showSuccess(); }
+                  else { setError('Error al guardar plan: ' + result.error); }
+                }}>Guardar cambios</Button>
+              )}
             </DialogActions>
           </>
         )}
