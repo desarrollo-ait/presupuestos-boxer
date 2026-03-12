@@ -144,31 +144,8 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
     y += 2;
   }
 
-  // --- Módulos (selected shown normal, unselected crossed out) ---
-  const allMods = cot.allModulos || [];
-  if (allMods.length > 0) {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.setTextColor(...GRAY);
-    doc.text('M\u00d3DULOS', margin, y);
-    y += 4;
-    allMods.forEach(m => {
-      y = checkPage(doc, y, 6);
-      const isSelected = m.selected !== false;
-      doc.setFont('helvetica', isSelected ? 'bold' : 'normal');
-      doc.setFontSize(8);
-      doc.setTextColor(...(isSelected ? BLUE : [180, 180, 180]));
-      doc.text(m.nombre, margin + 2, y);
-      if (!isSelected) {
-        const tw = doc.getTextWidth(m.nombre);
-        doc.setDrawColor(180, 180, 180);
-        doc.setLineWidth(0.3);
-        doc.line(margin + 2, y - 1.2, margin + 2 + tw, y - 1.2);
-      }
-      y += 3.8;
-    });
-    y += 2;
-  } else if (modulos.length > 0) {
+  // --- Módulos incluidos ---
+  if (modulos.length > 0) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(...GRAY);
@@ -273,7 +250,7 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
 };
 
 // ===== Main build =====
-const buildPDF = async ({ plan, periodo, adicionales, allModulos, descuento, metodoPago, metodosPago, cliente, calculos, empresa, numero, cotizacionDolar, cotizaciones, planes }) => {
+const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, metodosPago, cliente, calculos, empresa, numero, cotizacionDolar, cotizaciones }) => {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -282,12 +259,7 @@ const buildPDF = async ({ plan, periodo, adicionales, allModulos, descuento, met
   const rightX = pageWidth - margin;
   const cotiz = cotizacionDolar || 1200;
   const fecha = new Date().toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  // Vigencia: viernes de esta semana
-  const now = new Date();
-  const dayOfWeek = now.getDay(); // 0=Sun, 5=Fri
-  const daysToFriday = dayOfWeek <= 5 ? 5 - dayOfWeek : 5 + 7 - dayOfWeek;
-  const friday = new Date(now.getTime() + daysToFriday * 86400000);
-  const fechaVencimiento = friday.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const fechaVencimiento = new Date(Date.now() + 30 * 86400000).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const allMetodosPago = metodosPago && metodosPago.length > 0 ? metodosPago : (metodoPago ? [metodoPago] : []);
   let y = 0;
 
@@ -369,7 +341,6 @@ const buildPDF = async ({ plan, periodo, adicionales, allModulos, descuento, met
       plan: { nombre: plan.nombre },
       periodo,
       modulos: adicionales || [],
-      allModulos: allModulos || [],
       metodosPago: allMetodosPago,
       total: calculos?.total || 0,
       descuento: descuento || null
@@ -401,85 +372,6 @@ const buildPDF = async ({ plan, periodo, adicionales, allModulos, descuento, met
   doc.setTextColor(...GRAY);
   doc.text(garantiaLines, margin + 4, y + 10);
   y += boxH + 4;
-
-  // ===== COMPARACIÓN DE PLANES =====
-  if (planes && planes.length > 1) {
-    const PLAN_FEATURES = {
-      'común': [
-        'Prioridad básica para Soporte Técnico',
-        '4 Capacitaciones de 30 min',
-        'Servidor en Argentina'
-      ],
-      'super': [
-        'Prioridad media para Soporte Técnico',
-        '6 Capacitaciones / Asesoramiento de 1 hora',
-        'Servidor en EEUU',
-        'Prioridad Media para Sugerencias o Cambios al Sistema'
-      ],
-      'premium': [
-        'Prioridad alta para Soporte Técnico',
-        '10 Capacitaciones / Asesoramiento de 1 hora',
-        'Servidor en Google',
-        'Prioridad Alta para Sugerencias o Cambios al Sistema',
-        'Acceso a Comunidad Premium'
-      ]
-    };
-    const maxFeatures = Math.max(...Object.values(PLAN_FEATURES).map(f => f.length));
-    const tableH = 8 + maxFeatures * 5 + 4;
-    y = checkPage(doc, y, tableH + 10);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(...ACCENT);
-    doc.text('COMPARACI\u00d3N DE PLANES', margin, y);
-    y += 5;
-    const colW = contentW / planes.length;
-    // Header row
-    planes.forEach((p, i) => {
-      doc.setFillColor(...ACCENT);
-      doc.rect(margin + i * colW, y, colW, 7, 'F');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
-      doc.setTextColor(...WHITE);
-      doc.text(p.nombre, margin + i * colW + colW / 2, y + 5, { align: 'center' });
-    });
-    y += 8;
-    // Feature rows
-    for (let row = 0; row < maxFeatures; row++) {
-      y = checkPage(doc, y, 6);
-      planes.forEach((p, i) => {
-        const key = p.nombre.toLowerCase().replace(/plan\s*/i, '').trim();
-        const features = PLAN_FEATURES[key] || [];
-        const feat = features[row];
-        if (row % 2 === 0) {
-          doc.setFillColor(248, 248, 248);
-          doc.rect(margin + i * colW, y - 3, colW, 5, 'F');
-        }
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(6.5);
-        doc.setTextColor(...(feat ? BLUE : [200, 200, 200]));
-        doc.text(feat || '—', margin + i * colW + colW / 2, y, { align: 'center', maxWidth: colW - 4 });
-      });
-      y += 5;
-    }
-    y += 4;
-  }
-
-  // ===== ACUERDO DE TÉRMINOS Y SERVICIOS =====
-  y = checkPage(doc, y, 20);
-  doc.setFillColor(240, 245, 255);
-  doc.roundedRect(margin, y, contentW, 12, 1.5, 1.5, 'F');
-  doc.setDrawColor(...ACCENT);
-  doc.setLineWidth(0.3);
-  doc.roundedRect(margin, y, contentW, 12, 1.5, 1.5, 'S');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
-  doc.setTextColor(...ACCENT);
-  doc.text('Acuerdo de T\u00e9rminos y Servicios', margin + 4, y + 5);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.5);
-  doc.setTextColor(...GRAY);
-  doc.text('Al aceptar este presupuesto, el cliente acepta los t\u00e9rminos y condiciones del servicio de Boxer Gesti\u00f3n.', margin + 4, y + 9.5);
-  y += 16;
 
   // ===== VALIDEZ =====
   y = checkPage(doc, y, 20);
