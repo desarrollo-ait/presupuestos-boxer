@@ -1,14 +1,14 @@
 /**
  * Página para crear un nuevo presupuesto
- * Flujo: Plan y Período → Módulos y Pago → Cliente → Resumen
- * Step 1: cockpit de ventas con multi-pago, matrix modal, multi-cotización
+ * Flujo: Módulos y Pago (all plans stacked) → Cliente → Resumen
+ * Each plan shown as independent cockpit with its own state
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Container, Box, Typography, Paper, Button, TextField, Grid,
-  Card, CardContent, CardActions, Chip, Checkbox,
+  Chip, Checkbox,
   Divider, Alert, IconButton, MenuItem, Select, FormControl,
   InputLabel, Stepper, Step, StepButton, useMediaQuery, useTheme,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
@@ -35,7 +35,7 @@ const PERIODOS = [
   { key: 'anual', label: 'Anual', short: 'Anual' }
 ];
 
-const steps = ['Plan', 'Módulos y Pago', 'Cliente', 'Resumen'];
+const steps = ['Módulos y Pago', 'Cliente', 'Resumen'];
 
 const NuevoPresupuesto = ({ onMenuToggle }) => {
   const navigate = useNavigate();
@@ -49,17 +49,14 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
   const [error, setError] = useState(null);
   const [guardado, setGuardado] = useState(false);
   const [cotizacion, setCotizacion] = useState(1200);
-  // matrixOpen removed — table is now inline
 
-  const [planSeleccionado, setPlanSeleccionado] = useState(null);
   const [periodo, setPeriodo] = useState('mensual');
-  const [modulosSeleccionados, setModulosSeleccionados] = useState({});
-  const [proveedorTierIdx, setProveedorTierIdx] = useState(0);
-  const [metodosPagoIds, setMetodosPagoIds] = useState([]);
-  const [descuentoSeleccionado, setDescuentoSeleccionado] = useState(null);
   const [clienteData, setClienteData] = useState({ nombre: '', empresa: '', email: '', telefono: '', notas: '' });
 
-  // Multi-cotización: array de variantes guardadas
+  // Per-plan state: { [planId]: { modulos: {idx:true}, proveedorTierIdx, metodosPagoIds: [], descuentoId } }
+  const [planStates, setPlanStates] = useState({});
+
+  // Multi-cotización: array de variantes guardadas (each has plan info)
   const [cotizaciones, setCotizaciones] = useState([]);
 
   useEffect(() => {
@@ -71,85 +68,75 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     loadConfig();
   }, []);
 
+  // Initialize per-plan states when config loads
   useEffect(() => {
-    if (!planSeleccionado || !config) return;
-    const plan = config.planes.find(p => p.id === planSeleccionado);
-    if (!plan) return;
-    const selected = {};
-    plan.modulos.forEach((m, i) => { if (m.habilitadoVenta) selected[i] = true; });
-    setModulosSeleccionados(selected);
-    setMetodosPagoIds([]);
-    setProveedorTierIdx(0);
-  }, [planSeleccionado, config]);
+    if (!config) return;
+    const states = {};
+    config.planes.filter(p => p.activo).forEach(plan => {
+      const selected = {};
+      plan.modulos.forEach((m, i) => { if (m.habilitadoVenta) selected[i] = true; });
+      states[plan.id] = { modulos: selected, proveedorTierIdx: 0, metodosPagoIds: [], descuentoId: null };
+    });
+    setPlanStates(states);
+  }, [config]);
 
-  const planActual = useMemo(() => {
-    if (!config || !planSeleccionado) return null;
-    return config.planes.find(p => p.id === planSeleccionado);
-  }, [config, planSeleccionado]);
+  // Helper: update a single field in a plan's state
+  const updatePlanState = (planId, field, value) => {
+    setPlanStates(prev => ({ ...prev, [planId]: { ...prev[planId], [field]: value } }));
+  };
 
-  const modulosConProveedor = useMemo(() => {
-    if (!planActual) return [];
-    const opts = planActual.proveedoresOpciones || [];
-    const tier = opts[proveedorTierIdx] || opts[0];
-    return planActual.modulos.map(mod => {
+  // Helper: get modules with proveedor tier applied for a given plan
+  const getModulosForPlan = (plan, tierIdx) => {
+    const opts = plan.proveedoresOpciones || [];
+    const tier = opts[tierIdx] || opts[0];
+    return plan.modulos.map(mod => {
       if (mod.esProveedor && tier) {
         return { ...mod, nombre: tier.nombre, mensual: tier.mensual, trimestral: tier.trimestral, semestral: tier.semestral, anual: tier.anual };
       }
       return mod;
     });
-  }, [planActual, proveedorTierIdx]);
+  };
 
-  const subtotalModulos = useMemo(() => {
-    if (!modulosConProveedor.length) return 0;
+  // Helper: subtotal for a plan in a given period
+  const getSubtotalForPlan = (plan, per) => {
+    const ps = planStates[plan.id];
+    if (!ps) return 0;
+    const mods = getModulosForPlan(plan, ps.proveedorTierIdx);
     let total = 0;
-    Object.keys(modulosSeleccionados).forEach(idx => {
-      const mod = modulosConProveedor[parseInt(idx)];
-      if (mod) total += mod[periodo] || 0;
-    });
-    return total;
-  }, [modulosConProveedor, modulosSeleccionados, periodo]);
-
-  // Subtotal for any period
-  const getSubtotalForPeriod = (per) => {
-    let total = 0;
-    Object.keys(modulosSeleccionados).forEach(idx => {
-      const mod = modulosConProveedor[parseInt(idx)];
+    Object.keys(ps.modulos).forEach(idx => {
+      const mod = mods[parseInt(idx)];
       if (mod) total += mod[per] || 0;
     });
     return total;
   };
 
-  const metodosPagoDisponibles = useMemo(() => {
-    if (!config) return [];
-    return (config.metodosPago || []).filter(m => m.activo && m.periodos[periodo]?.disponible);
-  }, [config, periodo]);
-
-  // Calculos for the primary (first) selected payment method
-  const calculos = useMemo(() => {
-    const subtotal = subtotalModulos;
-    const firstMpId = metodosPagoIds[0];
+  // Helper: calculos for a plan
+  const getCalculosForPlan = (plan) => {
+    const ps = planStates[plan.id];
+    if (!ps) return { subtotal: 0, total: 0, descuentoMonto: 0 };
+    const subtotal = getSubtotalForPlan(plan, periodo);
+    const firstMpId = ps.metodosPagoIds[0];
     const firstMp = firstMpId && config ? (config.metodosPago || []).find(m => m.id === firstMpId) : null;
-    let ajustePago = 0, porcentajePago = 0;
-    if (firstMp) {
-      porcentajePago = firstMp.periodos[periodo]?.porcentaje || 0;
-      ajustePago = subtotal * (porcentajePago / 100);
-    }
+    let ajustePago = 0;
+    if (firstMp) ajustePago = subtotal * ((firstMp.periodos[periodo]?.porcentaje || 0) / 100);
     const totalConPago = subtotal + ajustePago;
-    let descuentoMonto = 0, descuentoPorcentaje = 0;
-    if (descuentoSeleccionado && config) {
-      const desc = config.descuentos.find(d => d.id === descuentoSeleccionado);
-      if (desc) { descuentoPorcentaje = desc.porcentaje; descuentoMonto = totalConPago * (desc.porcentaje / 100); }
+    let descuentoMonto = 0;
+    if (ps.descuentoId && config) {
+      const desc = config.descuentos.find(d => d.id === ps.descuentoId);
+      if (desc) descuentoMonto = totalConPago * (desc.porcentaje / 100);
     }
-    const total = totalConPago - descuentoMonto;
-    return { subtotal, porcentajePago, ajustePago, totalConPago, descuentoPorcentaje, descuentoMonto, total };
-  }, [subtotalModulos, metodosPagoIds, periodo, descuentoSeleccionado, config]);
+    return { subtotal, total: totalConPago - descuentoMonto, descuentoMonto };
+  };
 
-  const calcularTotalParaMetodo = (mp) => {
+  // Helper: total for a specific payment method on a plan
+  const calcularTotalParaMetodoPlan = (plan, mp) => {
+    const ps = planStates[plan.id];
+    if (!ps) return 0;
+    const subtotal = getSubtotalForPlan(plan, periodo);
     const pct = mp.periodos[periodo]?.porcentaje || 0;
-    const ajuste = subtotalModulos * (pct / 100);
-    let totalConPago = subtotalModulos + ajuste;
-    if (descuentoSeleccionado && config) {
-      const desc = config.descuentos.find(d => d.id === descuentoSeleccionado);
+    let totalConPago = subtotal + subtotal * (pct / 100);
+    if (ps.descuentoId && config) {
+      const desc = config.descuentos.find(d => d.id === ps.descuentoId);
       if (desc) totalConPago -= totalConPago * (desc.porcentaje / 100);
     }
     return totalConPago;
@@ -168,52 +155,56 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
   const handleStepClick = (step) => { if (canGoToStep(step)) { setError(null); setActiveStep(step); } };
 
   const handleNext = () => {
-    if (activeStep === 0 && !planSeleccionado) { setError('Seleccioná un plan para continuar'); return; }
-    if (activeStep === 2 && !clienteData.nombre.trim()) { setError('El nombre del cliente es obligatorio'); return; }
-    if (activeStep === 2 && !clienteData.empresa.trim()) { setError('La empresa es obligatoria'); return; }
+    if (activeStep === 1 && !clienteData.nombre.trim()) { setError('El nombre del cliente es obligatorio'); return; }
+    if (activeStep === 1 && !clienteData.empresa.trim()) { setError('La empresa es obligatoria'); return; }
     setError(null);
     setCompletedSteps(prev => ({ ...prev, [activeStep]: true }));
     setActiveStep(prev => Math.min(prev + 1, steps.length - 1));
   };
   const handleBack = () => { setError(null); setActiveStep(prev => Math.max(prev - 1, 0)); };
 
-  const toggleMetodoPago = (mpId) => {
-    setMetodosPagoIds(prev => prev.includes(mpId) ? prev.filter(id => id !== mpId) : [...prev, mpId]);
-  };
-
-  const getModulosDetalle = () => {
+  // Get modules detail for a specific plan
+  const getModulosDetallePlan = (plan) => {
+    const ps = planStates[plan.id];
+    if (!ps) return [];
+    const mods = getModulosForPlan(plan, ps.proveedorTierIdx);
     const det = [];
-    Object.keys(modulosSeleccionados).forEach(idx => {
-      const mod = modulosConProveedor[parseInt(idx)];
+    Object.keys(ps.modulos).forEach(idx => {
+      const mod = mods[parseInt(idx)];
       if (mod) det.push({ nombre: mod.nombre, precio: mod[periodo] || 0 });
     });
     return det;
   };
 
-  const getSelectedMetodosPago = () => {
+  // Get selected payment methods for a specific plan
+  const getSelectedMetodosPagoPlan = (plan) => {
     if (!config) return [];
-    return metodosPagoIds.map(id => {
+    const ps = planStates[plan.id];
+    if (!ps) return [];
+    return ps.metodosPagoIds.map(id => {
       const mp = (config.metodosPago || []).find(m => m.id === id);
       if (!mp) return null;
       const pct = mp.periodos[periodo]?.porcentaje || 0;
-      const total = calcularTotalParaMetodo(mp);
+      const total = calcularTotalParaMetodoPlan(plan, mp);
       return { id: mp.id, nombre: mp.nombre, porcentaje: pct, total };
     }).filter(Boolean);
   };
 
-  // Save current selections as a cotización variant
-  const handleGuardarCotizacion = () => {
-    if (!planActual) return;
+  // Save current selections as a cotización variant for a specific plan
+  const handleGuardarCotizacion = (plan) => {
+    const ps = planStates[plan.id];
+    if (!ps) return;
+    const calc = getCalculosForPlan(plan);
     const variante = {
       id: Date.now(),
-      plan: { id: planActual.id, nombre: planActual.nombre, precioLista: planActual.precioLista },
+      plan: { id: plan.id, nombre: plan.nombre, precioLista: plan.precioLista },
       periodo,
       periodoLabel: PERIODOS.find(p => p.key === periodo)?.label || periodo,
-      modulos: getModulosDetalle(),
-      metodosPago: getSelectedMetodosPago(),
-      descuento: descuentoSeleccionado ? config.descuentos.find(d => d.id === descuentoSeleccionado) : null,
-      subtotal: calculos.subtotal,
-      total: calculos.total
+      modulos: getModulosDetallePlan(plan),
+      metodosPago: getSelectedMetodosPagoPlan(plan),
+      descuento: ps.descuentoId ? config.descuentos.find(d => d.id === ps.descuentoId) : null,
+      subtotal: calc.subtotal,
+      total: calc.total
     };
     setCotizaciones(prev => [...prev, variante]);
   };
@@ -223,22 +214,20 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
   };
 
   const handleGuardar = async () => {
-    if (!planSeleccionado && cotizaciones.length === 0) { setError('Debés seleccionar un plan'); return; }
+    if (cotizaciones.length === 0) { setError('Guardá al menos una cotización antes de continuar'); return; }
     if (!clienteData.nombre.trim()) { setError('El nombre del cliente es obligatorio'); return; }
     if (!clienteData.empresa.trim()) { setError('La empresa es obligatoria'); return; }
 
-    const modulosDetalle = getModulosDetalle();
-    const descuento = descuentoSeleccionado ? config.descuentos.find(d => d.id === descuentoSeleccionado) : null;
-
+    const firstCot = cotizaciones[0];
     const presupuesto = {
-      plan: planActual ? { id: planActual.id, nombre: planActual.nombre, precioLista: planActual.precioLista, periodo } : cotizaciones[0]?.plan,
-      modulos: modulosDetalle, adicionales: modulosDetalle,
-      metodosPago: getSelectedMetodosPago(),
-      metodoPago: getSelectedMetodosPago()[0] || null,
-      descuento: descuento ? { id: descuento.id, nombre: descuento.nombre, porcentaje: descuento.porcentaje, monto: calculos.descuentoMonto } : null,
-      cliente: clienteData, subtotal: calculos.subtotal, descuentoMonto: calculos.descuentoMonto, total: calculos.total,
-      cotizacionDolar: cotizacion, totalARS: calculos.total * cotizacion,
-      cotizaciones: cotizaciones.length > 0 ? cotizaciones : undefined,
+      plan: firstCot.plan,
+      modulos: firstCot.modulos, adicionales: firstCot.modulos,
+      metodosPago: firstCot.metodosPago,
+      metodoPago: firstCot.metodosPago[0] || null,
+      descuento: firstCot.descuento ? { id: firstCot.descuento.id, nombre: firstCot.descuento.nombre, porcentaje: firstCot.descuento.porcentaje, monto: 0 } : null,
+      cliente: clienteData, subtotal: firstCot.subtotal, descuentoMonto: 0, total: firstCot.total,
+      cotizacionDolar: cotizacion, totalARS: firstCot.total * cotizacion,
+      cotizaciones: cotizaciones,
       creadoPor: user?.nombre || 'Sistema', creadoPorId: user?.id || null, estado: 'borrador'
     };
     const result = await savePresupuesto(presupuesto);
@@ -251,23 +240,23 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
   };
 
   const getPDFData = () => ({
-    plan: planActual ? { ...planActual, precio: calculos.subtotal } : cotizaciones[0]?.plan,
+    plan: cotizaciones[0]?.plan,
     periodo,
-    adicionales: getModulosDetalle(),
-    descuento: descuentoSeleccionado ? config.descuentos.find(d => d.id === descuentoSeleccionado) : null,
-    metodosPago: getSelectedMetodosPago(),
-    metodoPago: getSelectedMetodosPago()[0] || null,
+    adicionales: cotizaciones[0]?.modulos || [],
+    descuento: cotizaciones[0]?.descuento || null,
+    metodosPago: cotizaciones[0]?.metodosPago || [],
+    metodoPago: cotizaciones[0]?.metodosPago?.[0] || null,
     cliente: clienteData,
-    calculos: { precioPlan: calculos.subtotal, subtotal: calculos.subtotal, descuento: calculos.descuentoMonto, total: calculos.total },
+    calculos: { precioPlan: cotizaciones[0]?.subtotal || 0, subtotal: cotizaciones[0]?.subtotal || 0, descuento: 0, total: cotizaciones[0]?.total || 0 },
     empresa: config.empresa, cotizacionDolar: cotizacion,
-    cotizaciones: cotizaciones.length > 0 ? cotizaciones : undefined
+    cotizaciones: cotizaciones
   });
 
   const handleEnviarWhatsApp = async () => {
-    if ((!planActual && cotizaciones.length === 0) || !config) return;
-    const planNombre = planActual?.nombre || cotizaciones[0]?.plan?.nombre || 'Plan';
+    if (cotizaciones.length === 0 || !config) return;
+    const planNombre = cotizaciones[0]?.plan?.nombre || 'Plan';
     const periodoLbl = PERIODOS.find(p => p.key === periodo)?.label || periodo;
-    const totalARS = formatARS(calculos.total, cotizacion);
+    const totalARS = formatARS(cotizaciones[0]?.total || 0, cotizacion);
     const msg = `Hola ${clienteData.nombre}, te envío el presupuesto de *${planNombre}* (${periodoLbl}):\n\nTotal: *${totalARS}*\n\nSaludos, ${user?.nombre || 'Boxer Gestión'}`;
     await generarPDF(getPDFData());
     let tel = (clienteData.telefono || '').replace(/\D/g, '');
@@ -276,10 +265,10 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
   };
 
   const handleEnviarEmail = async () => {
-    if ((!planActual && cotizaciones.length === 0) || !config) return;
-    const planNombre = planActual?.nombre || cotizaciones[0]?.plan?.nombre || 'Plan';
+    if (cotizaciones.length === 0 || !config) return;
+    const planNombre = cotizaciones[0]?.plan?.nombre || 'Plan';
     const periodoLbl = PERIODOS.find(p => p.key === periodo)?.label || periodo;
-    const totalARS = formatARS(calculos.total, cotizacion);
+    const totalARS = formatARS(cotizaciones[0]?.total || 0, cotizacion);
     const subject = `Presupuesto ${planNombre} - Boxer Gestión`;
     const body = `Hola ${clienteData.nombre},\n\nTe envío el presupuesto de ${planNombre} (${periodoLbl}):\n\nTotal: ${totalARS}\n\nSaludos,\n${user?.nombre || 'Boxer Gestión'}`;
     await generarPDF(getPDFData());
@@ -290,9 +279,11 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
   const planesActivos = config.planes.filter(p => p.activo);
   const periodoLabel = PERIODOS.find(p => p.key === periodo)?.label || periodo;
 
-  // ===== Payment Matrix (inline, no modal) =====
-  const PaymentMatrixInline = () => {
-    if (!planActual || !config) return null;
+  // ===== Payment Matrix (inline) for a specific plan =====
+  const PaymentMatrixInline = ({ plan }) => {
+    if (!plan || !config) return null;
+    const ps = planStates[plan.id];
+    if (!ps) return null;
     const allMethods = (config.metodosPago || []).filter(m => m.activo);
     return (
       <Paper sx={{ mb: 1.5, overflow: 'hidden' }} elevation={0} variant="outlined">
@@ -322,18 +313,18 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                 {PERIODOS.map(p => {
                   const info = mp.periodos[p.key];
                   if (!info?.disponible) return <TableCell key={p.key} align="center" sx={{ color: '#ddd', fontSize: '0.68rem' }}>—</TableCell>;
-                  const sub = getSubtotalForPeriod(p.key);
+                  const sub = getSubtotalForPlan(plan, p.key);
                   const pct = info.porcentaje || 0;
-                  let final$ = sub + sub * (pct / 100);
-                  if (descuentoSeleccionado) {
-                    const desc = config.descuentos.find(d => d.id === descuentoSeleccionado);
-                    if (desc) final$ -= final$ * (desc.porcentaje / 100);
+                  let finalVal = sub + sub * (pct / 100);
+                  if (ps.descuentoId) {
+                    const desc = config.descuentos.find(d => d.id === ps.descuentoId);
+                    if (desc) finalVal -= finalVal * (desc.porcentaje / 100);
                   }
                   const isActive = periodo === p.key;
                   return (
                     <TableCell key={p.key} align="center" sx={{ bgcolor: isActive ? '#e3f2fd' : 'inherit' }}>
                       <Typography sx={{ fontWeight: 700, fontSize: '0.72rem', lineHeight: 1.1 }}>
-                        {formatARS(final$, cotizacion)}
+                        {formatARS(finalVal, cotizacion)}
                       </Typography>
                       {pct !== 0 && (
                         <Typography sx={{ fontSize: '0.55rem', color: pct < 0 ? '#2E7D32' : '#E65100', lineHeight: 1 }}>
@@ -347,6 +338,217 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
             ))}
           </TableBody>
         </Table>
+      </Paper>
+    );
+  };
+
+  // ===== Render one plan cockpit section =====
+  const renderPlanCockpit = (plan) => {
+    const ps = planStates[plan.id];
+    if (!ps) return null;
+    const modulosConProv = getModulosForPlan(plan, ps.proveedorTierIdx);
+    const calc = getCalculosForPlan(plan);
+    const metDisponibles = (config.metodosPago || []).filter(m => m.activo && m.periodos[periodo]?.disponible);
+    const planCotizaciones = cotizaciones.filter(c => c.plan.id === plan.id);
+
+    return (
+      <Paper key={plan.id} sx={{ mb: 2, border: `2px solid ${plan.color}`, borderRadius: 2, overflow: 'hidden' }}>
+        {/* Toolbar */}
+        <Paper sx={{ p: 1.5, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', borderRadius: 0, borderBottom: `1px solid ${plan.color}30` }} elevation={0}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 700, color: plan.color, whiteSpace: 'nowrap' }}>{plan.nombre}</Typography>
+          <Divider orientation="vertical" flexItem />
+          <Box sx={{ display: 'flex', gap: 0.5 }}>
+            {PERIODOS.map(p => (
+              <Chip key={p.key} label={isMobile ? p.short : p.label} size="small"
+                onClick={() => setPeriodo(p.key)}
+                sx={{ fontWeight: 600, cursor: 'pointer', height: 26,
+                  bgcolor: periodo === p.key ? '#18181b' : '#f4f4f5',
+                  color: periodo === p.key ? '#fff' : '#71717a',
+                  '&:hover': { bgcolor: periodo === p.key ? '#27272a' : '#e4e4e5' } }} />
+            ))}
+          </Box>
+          {plan.proveedoresOpciones && plan.proveedoresOpciones.length > 1 && (
+            <>
+              <Divider orientation="vertical" flexItem />
+              <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
+                <Typography variant="caption" sx={{ fontWeight: 600, color: '#555', whiteSpace: 'nowrap' }}>Listas:</Typography>
+                {plan.proveedoresOpciones.map((opt, idx) => (
+                  <Chip key={idx} label={`${opt.listas}`} size="small"
+                    onClick={() => updatePlanState(plan.id, 'proveedorTierIdx', idx)}
+                    sx={{ fontWeight: 600, cursor: 'pointer', height: 24, minWidth: 32,
+                      bgcolor: ps.proveedorTierIdx === idx ? '#0066CC' : '#E3F2FD',
+                      color: ps.proveedorTierIdx === idx ? '#fff' : '#0066CC',
+                      '&:hover': { bgcolor: ps.proveedorTierIdx === idx ? '#004C99' : '#BBDEFB' } }} />
+                ))}
+              </Box>
+            </>
+          )}
+          <Divider orientation="vertical" flexItem />
+          <Button variant="outlined" size="small" startIcon={<AddIcon />} onClick={() => handleGuardarCotizacion(plan)}
+            sx={{ ml: 'auto', fontSize: '0.75rem', textTransform: 'none', whiteSpace: 'nowrap', height: 28, borderColor: plan.color, color: plan.color }}>
+            Guardar cotización
+          </Button>
+        </Paper>
+
+        <Box sx={{ p: 1.5 }}>
+          <Grid container spacing={1}>
+            {/* LEFT: Modules table */}
+            <Grid item xs={12} lg={7}>
+              <TableContainer component={Paper} elevation={0}>
+                <Table size="small" stickyHeader sx={{ '& td, & th': { py: 0.15, px: 0.6 } }}>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell padding="checkbox" sx={{ bgcolor: '#fafafa', width: 28, py: 0.2 }} />
+                      <TableCell sx={{ fontWeight: 700, bgcolor: '#fafafa', fontSize: '0.7rem', py: 0.3 }}>Módulo</TableCell>
+                      {PERIODOS.map(p => (
+                        <TableCell key={p.key} align="right" sx={{
+                          fontWeight: 700, bgcolor: periodo === p.key ? plan.color + '15' : '#fafafa',
+                          color: periodo === p.key ? plan.color : 'inherit', fontSize: '0.7rem', cursor: 'pointer',
+                          borderBottom: periodo === p.key ? `2px solid ${plan.color}` : undefined,
+                          whiteSpace: 'nowrap', py: 0.3
+                        }} onClick={() => setPeriodo(p.key)}>
+                          {isMobile ? p.short : p.label}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {modulosConProv.map((mod, idx) => {
+                      const isSel = !!ps.modulos[idx];
+                      const isVenta = mod.habilitadoVenta;
+                      return (
+                        <TableRow key={idx} hover
+                          sx={{ opacity: isVenta ? 1 : 0.4, bgcolor: isSel && isVenta ? plan.color + '06' : 'inherit', cursor: isVenta ? 'pointer' : 'default' }}
+                          onClick={() => { if (isVenta) { const n = { ...ps.modulos }; if (n[idx]) delete n[idx]; else n[idx] = true; updatePlanState(plan.id, 'modulos', n); } }}>
+                          <TableCell padding="checkbox" sx={{ py: 0.1 }}>
+                            <Checkbox checked={isSel} disabled={!isVenta} size="small"
+                              sx={{ p: 0.2, '&.Mui-checked': { color: plan.color }, '& .MuiSvgIcon-root': { fontSize: 16 } }} />
+                          </TableCell>
+                          <TableCell sx={{ py: 0.1 }}>
+                            <Typography variant="body2" sx={{ fontWeight: isSel ? 600 : 400, fontSize: '0.72rem', lineHeight: 1.1 }}>{mod.nombre}</Typography>
+                          </TableCell>
+                          {PERIODOS.map(p => {
+                            const val = mod[p.key] || 0;
+                            const isActive = periodo === p.key;
+                            return (
+                              <TableCell key={p.key} align="right" sx={{
+                                fontSize: '0.72rem',
+                                fontWeight: isActive && isSel ? 700 : 400,
+                                color: isActive && isSel ? plan.color : (isSel ? '#333' : '#999'),
+                                bgcolor: isActive ? plan.color + '04' : 'inherit'
+                              }}>
+                                {val > 0 ? formatARS(val, cotizacion) : '—'}
+                              </TableCell>
+                            );
+                          })}
+                        </TableRow>
+                      );
+                    })}
+                    <TableRow sx={{ bgcolor: '#f8f9fa' }}>
+                      <TableCell colSpan={2} sx={{ fontWeight: 700, fontSize: '0.75rem', borderTop: '2px solid #ddd', py: 0.3 }}>Subtotal</TableCell>
+                      {PERIODOS.map(p => {
+                        const sub = getSubtotalForPlan(plan, p.key);
+                        const isActive = periodo === p.key;
+                        return (
+                          <TableCell key={p.key} align="right" sx={{
+                            fontWeight: 700, fontSize: isActive ? '0.82rem' : '0.72rem',
+                            color: isActive ? plan.color : '#555', borderTop: '2px solid #ddd', py: 0.3
+                          }}>
+                            {formatARS(sub, cotizacion)}
+                          </TableCell>
+                        );
+                      })}
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </TableContainer>
+
+              {/* TOTAL + Descuento below modules table */}
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 1, flexWrap: 'wrap' }}>
+                <Paper sx={{ flex: 1, p: 1, bgcolor: plan.color + '10', border: `2px solid ${plan.color}`, borderRadius: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', minWidth: 200 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.8rem' }}>TOTAL</Typography>
+                  <Typography variant="h6" sx={{ fontWeight: 800, color: plan.color, lineHeight: 1 }}>{formatARS(calc.total, cotizacion)}</Typography>
+                </Paper>
+                <FormControl size="small" sx={{ minWidth: 160 }}>
+                  <InputLabel sx={{ fontSize: '0.8rem' }}>Descuento</InputLabel>
+                  <Select value={ps.descuentoId || ''} onChange={(e) => updatePlanState(plan.id, 'descuentoId', e.target.value || null)} label="Descuento" sx={{ fontSize: '0.85rem' }}>
+                    <MenuItem value="">Sin descuento</MenuItem>
+                    {descuentosActivos.map(d => <MenuItem key={d.id} value={d.id}>{d.nombre} ({d.porcentaje}%)</MenuItem>)}
+                  </Select>
+                </FormControl>
+              </Box>
+            </Grid>
+
+            {/* RIGHT: Payment methods + Saved cotizaciones for this plan */}
+            <Grid item xs={12} lg={5}>
+              <Box sx={{ position: { lg: 'sticky' }, top: { lg: 70 } }}>
+                <PaymentMatrixInline plan={plan} />
+                <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5, fontSize: '0.8rem', textTransform: 'uppercase', color: '#555' }}>
+                  Formas de Pago ({periodoLabel}) — seleccioná una o más
+                </Typography>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mb: 1 }}>
+                  {metDisponibles.map(mp => {
+                    const pct = mp.periodos[periodo]?.porcentaje || 0;
+                    const isSel = ps.metodosPagoIds.includes(mp.id);
+                    const totalConPago = calcularTotalParaMetodoPlan(plan, mp);
+                    return (
+                      <Paper key={mp.id} onClick={() => {
+                        const newIds = isSel ? ps.metodosPagoIds.filter(id => id !== mp.id) : [...ps.metodosPagoIds, mp.id];
+                        updatePlanState(plan.id, 'metodosPagoIds', newIds);
+                      }} elevation={0}
+                        sx={{ p: 0.8, cursor: 'pointer',
+                          border: isSel ? `2px solid ${plan.color}` : '1px solid #e4e4e7',
+                          bgcolor: isSel ? plan.color + '08' : '#fff',
+                          transition: 'all 0.15s', '&:hover': { borderColor: plan.color } }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
+                            <Checkbox checked={isSel} size="small" sx={{ p: 0.3, '&.Mui-checked': { color: plan.color } }} />
+                            <Box>
+                              <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.78rem', lineHeight: 1.2 }}>{mp.nombre}</Typography>
+                              {pct !== 0 && <Typography variant="caption" sx={{ color: pct < 0 ? '#2E7D32' : '#E65100', fontWeight: 600, fontSize: '0.68rem' }}>
+                                {pct > 0 ? '+' : ''}{pct}%
+                              </Typography>}
+                            </Box>
+                          </Box>
+                          <Box sx={{ textAlign: 'right' }}>
+                            <Typography variant="body2" sx={{ fontWeight: 700, color: plan.color, fontSize: '0.82rem' }}>{formatARS(totalConPago, cotizacion)}</Typography>
+                          </Box>
+                        </Box>
+                      </Paper>
+                    );
+                  })}
+                  {metDisponibles.length === 0 && (
+                    <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center', py: 1 }}>Sin métodos para {periodoLabel}</Typography>
+                  )}
+                </Box>
+
+                {/* Saved cotizaciones for this plan */}
+                {planCotizaciones.length > 0 && (
+                  <Paper sx={{ p: 1, mb: 1, bgcolor: plan.color + '08' }}>
+                    <Typography variant="caption" sx={{ fontWeight: 700, color: plan.color, textTransform: 'uppercase', fontSize: '0.7rem' }}>
+                      Cotizaciones guardadas ({planCotizaciones.length})
+                    </Typography>
+                    {planCotizaciones.map((c, idx) => (
+                      <Box key={c.id} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', py: 0.3, borderBottom: '1px solid #eee' }}>
+                        <Box>
+                          <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.72rem' }}>
+                            {idx + 1}. {c.periodoLabel}
+                          </Typography>
+                          <Typography variant="caption" sx={{ display: 'block', color: plan.color, fontWeight: 600, fontSize: '0.7rem' }}>
+                            {formatARS(c.total, cotizacion)}
+                          </Typography>
+                        </Box>
+                        <IconButton size="small" onClick={() => handleEliminarCotizacion(c.id)} sx={{ p: 0.3 }}>
+                          <DeleteIcon fontSize="small" sx={{ fontSize: 16, color: '#999' }} />
+                        </IconButton>
+                      </Box>
+                    ))}
+                  </Paper>
+                )}
+              </Box>
+            </Grid>
+          </Grid>
+        </Box>
       </Paper>
     );
   };
@@ -397,280 +599,15 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
           )}
         </Paper>
 
-        {/* ==================== STEP 0: Elegir Plan ==================== */}
+        {/* ==================== STEP 0: MÓDULOS Y PAGO (all plans stacked) ==================== */}
         {activeStep === 0 && (
           <Box>
-            <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2 }}>
-              <Paper sx={{ display: 'inline-flex', p: 0.5, bgcolor: '#f4f4f5' }}>
-                {PERIODOS.map(p => (
-                  <Button key={p.key} variant={periodo === p.key ? 'contained' : 'text'}
-                    onClick={() => { setPeriodo(p.key); setMetodosPagoIds([]); }}
-                    sx={{ borderRadius: 1, px: { xs: 1.5, sm: 3 }, fontSize: { xs: '0.7rem', sm: '0.85rem' }, minWidth: 0,
-                      ...(periodo === p.key ? { bgcolor: '#18181b', color: 'white', '&:hover': { bgcolor: '#27272a' } } : { color: '#71717a' }) }}>
-                    {isMobile ? p.short : p.label}
-                  </Button>
-                ))}
-              </Paper>
-            </Box>
-            <Grid container spacing={2}>
-              {planesActivos.map((plan) => {
-                const isSelected = planSeleccionado === plan.id;
-                const modulosVenta = plan.modulos.filter(m => m.habilitadoVenta);
-                const precioTotal = modulosVenta.reduce((acc, m) => acc + (m[periodo] || 0), 0);
-                return (
-                  <Grid item xs={12} sm={6} lg={4} key={plan.id}>
-                    <Card onClick={() => setPlanSeleccionado(plan.id)}
-                      onDoubleClick={() => { setPlanSeleccionado(plan.id); setCompletedSteps(prev => ({ ...prev, 0: true })); setActiveStep(1); }}
-                      sx={{ cursor: 'pointer', height: '100%', display: 'flex', flexDirection: 'column',
-                        border: isSelected ? `2px solid ${plan.color}` : '1px solid #e4e4e7',
-                        boxShadow: isSelected ? `0 0 0 1px ${plan.color}` : '0 1px 2px 0 rgb(0 0 0 / 0.05)',
-                        transition: 'all 0.15s', '&:hover': { boxShadow: '0 4px 12px rgb(0 0 0 / 0.1)', transform: 'translateY(-1px)' } }}>
-                      <CardContent sx={{ flexGrow: 1, p: 2, pb: 1 }}>
-                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                          <Typography variant="subtitle1" sx={{ fontWeight: 700, color: plan.color }}>{plan.nombre}</Typography>
-                          {isSelected && <CheckCircleIcon sx={{ color: plan.color, fontSize: 20 }} />}
-                        </Box>
-                        <Typography variant="caption" color="text.secondary">{plan.descripcion}</Typography>
-                        <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.5, mt: 1 }}>
-                          <Typography variant="h5" sx={{ fontWeight: 700 }}>{formatARS(plan.precioLista, cotizacion)}</Typography>
-                          <Typography variant="caption" color="text.secondary">/mes</Typography>
-                        </Box>
-                        <Box sx={{ mt: 1, display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                          <Chip label={`${periodoLabel}: ${formatARS(precioTotal, cotizacion)}`} size="small"
-                            sx={{ bgcolor: plan.color + '15', color: plan.color, fontWeight: 600, height: 22, fontSize: '0.7rem' }} />
-                          {plan.proveedoresOpciones && (
-                            <Chip label={`Listas: ${plan.proveedoresOpciones.map(o => o.listas).join('/')}`} size="small" variant="outlined" sx={{ height: 22, fontSize: '0.65rem' }} />
-                          )}
-                        </Box>
-                        <Divider sx={{ my: 1 }} />
-                        <Box>
-                          {plan.modulos.map((mod, idx) => (
-                            <Box key={idx} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.2 }}>
-                              <CheckCircleIcon sx={{ fontSize: 12, color: mod.habilitadoVenta ? plan.color : '#e0e0e0' }} />
-                              <Typography variant="caption" sx={{ color: mod.habilitadoVenta ? 'text.primary' : '#bdbdbd', textDecoration: mod.habilitadoVenta ? 'none' : 'line-through', lineHeight: 1.3 }}>
-                                {mod.nombre}{mod.habilitadoVenta && <span style={{ color: '#999' }}> {formatARS(mod[periodo], cotizacion)}</span>}
-                              </Typography>
-                            </Box>
-                          ))}
-                        </Box>
-                      </CardContent>
-                      <CardActions sx={{ p: 2, pt: 0 }}>
-                        <Button fullWidth size="small" variant={isSelected ? 'contained' : 'outlined'}
-                          sx={isSelected ? { bgcolor: plan.color, '&:hover': { bgcolor: plan.color, filter: 'brightness(0.9)' } }
-                            : { borderColor: plan.color, color: plan.color }}>
-                          {isSelected ? 'Seleccionado' : 'Seleccionar'}
-                        </Button>
-                      </CardActions>
-                    </Card>
-                  </Grid>
-                );
-              })}
-            </Grid>
+            {planesActivos.map(plan => renderPlanCockpit(plan))}
           </Box>
         )}
 
-        {/* ==================== STEP 1: COCKPIT DE VENTAS ==================== */}
-        {activeStep === 1 && planActual && (
-          <Box>
-            {/* Toolbar */}
-            <Paper sx={{ p: 1.5, mb: 1.5, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: planActual.color, whiteSpace: 'nowrap' }}>{planActual.nombre}</Typography>
-              <Divider orientation="vertical" flexItem />
-              <Box sx={{ display: 'flex', gap: 0.5 }}>
-                {PERIODOS.map(p => (
-                  <Chip key={p.key} label={isMobile ? p.short : p.label} size="small"
-                    onClick={() => { setPeriodo(p.key); setMetodosPagoIds([]); }}
-                    sx={{ fontWeight: 600, cursor: 'pointer', height: 26,
-                      bgcolor: periodo === p.key ? '#18181b' : '#f4f4f5',
-                      color: periodo === p.key ? '#fff' : '#71717a',
-                      '&:hover': { bgcolor: periodo === p.key ? '#27272a' : '#e4e4e5' } }} />
-                ))}
-              </Box>
-              {planActual.proveedoresOpciones && planActual.proveedoresOpciones.length > 1 && (
-                <>
-                  <Divider orientation="vertical" flexItem />
-                  <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
-                    <Typography variant="caption" sx={{ fontWeight: 600, color: '#555', whiteSpace: 'nowrap' }}>Listas:</Typography>
-                    {planActual.proveedoresOpciones.map((opt, idx) => (
-                      <Chip key={idx} label={`${opt.listas}`} size="small"
-                        onClick={() => setProveedorTierIdx(idx)}
-                        sx={{ fontWeight: 600, cursor: 'pointer', height: 24, minWidth: 32,
-                          bgcolor: proveedorTierIdx === idx ? '#0066CC' : '#E3F2FD',
-                          color: proveedorTierIdx === idx ? '#fff' : '#0066CC',
-                          '&:hover': { bgcolor: proveedorTierIdx === idx ? '#004C99' : '#BBDEFB' } }} />
-                    ))}
-                  </Box>
-                </>
-              )}
-              {/* Tabla de Pagos moved inline below */}
-              <Divider orientation="vertical" flexItem />
-              <Button variant="outlined" size="small" startIcon={<AddIcon />} onClick={handleGuardarCotizacion}
-                sx={{ ml: 'auto', fontSize: '0.75rem', textTransform: 'none', whiteSpace: 'nowrap', height: 28 }}>
-                Guardar cotización
-              </Button>
-            </Paper>
-
-            <Grid container spacing={1}>
-              {/* LEFT: Modules table */}
-              <Grid item xs={12} lg={7}>
-                <TableContainer component={Paper}>
-                  <Table size="small" stickyHeader sx={{ '& td, & th': { py: 0.15, px: 0.6 } }}>
-                    <TableHead>
-                      <TableRow>
-                        <TableCell padding="checkbox" sx={{ bgcolor: '#fafafa', width: 28, py: 0.2 }} />
-                        <TableCell sx={{ fontWeight: 700, bgcolor: '#fafafa', fontSize: '0.7rem', py: 0.3 }}>Módulo</TableCell>
-                        {PERIODOS.map(p => (
-                          <TableCell key={p.key} align="right" sx={{
-                            fontWeight: 700, bgcolor: periodo === p.key ? planActual.color + '15' : '#fafafa',
-                            color: periodo === p.key ? planActual.color : 'inherit', fontSize: '0.7rem', cursor: 'pointer',
-                            borderBottom: periodo === p.key ? `2px solid ${planActual.color}` : undefined,
-                            whiteSpace: 'nowrap', py: 0.3
-                          }} onClick={() => { setPeriodo(p.key); setMetodosPagoIds([]); }}>
-                            {isMobile ? p.short : p.label}
-                          </TableCell>
-                        ))}
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {modulosConProveedor.map((mod, idx) => {
-                        const isSel = !!modulosSeleccionados[idx];
-                        const isVenta = mod.habilitadoVenta;
-                        return (
-                          <TableRow key={idx} hover
-                            sx={{ opacity: isVenta ? 1 : 0.4, bgcolor: isSel && isVenta ? planActual.color + '06' : 'inherit', cursor: isVenta ? 'pointer' : 'default' }}
-                            onClick={() => { if (isVenta) setModulosSeleccionados(prev => { const n = { ...prev }; if (n[idx]) delete n[idx]; else n[idx] = true; return n; }); }}>
-                            <TableCell padding="checkbox" sx={{ py: 0.1 }}>
-                              <Checkbox checked={isSel} disabled={!isVenta} size="small"
-                                sx={{ p: 0.2, '&.Mui-checked': { color: planActual.color }, '& .MuiSvgIcon-root': { fontSize: 16 } }} />
-                            </TableCell>
-                            <TableCell sx={{ py: 0.1 }}>
-                              <Typography variant="body2" sx={{ fontWeight: isSel ? 600 : 400, fontSize: '0.72rem', lineHeight: 1.1 }}>{mod.nombre}</Typography>
-                            </TableCell>
-                            {PERIODOS.map(p => {
-                              const val = mod[p.key] || 0;
-                              const isActive = periodo === p.key;
-                              return (
-                                <TableCell key={p.key} align="right" sx={{
-                                  fontSize: '0.72rem',
-                                  fontWeight: isActive && isSel ? 700 : 400,
-                                  color: isActive && isSel ? planActual.color : (isSel ? '#333' : '#999'),
-                                  bgcolor: isActive ? planActual.color + '04' : 'inherit'
-                                }}>
-                                  {val > 0 ? formatARS(val, cotizacion) : '—'}
-                                </TableCell>
-                              );
-                            })}
-                          </TableRow>
-                        );
-                      })}
-                      <TableRow sx={{ bgcolor: '#f8f9fa' }}>
-                        <TableCell colSpan={2} sx={{ fontWeight: 700, fontSize: '0.75rem', borderTop: '2px solid #ddd', py: 0.3 }}>Subtotal</TableCell>
-                        {PERIODOS.map(p => {
-                          const sub = getSubtotalForPeriod(p.key);
-                          const isActive = periodo === p.key;
-                          return (
-                            <TableCell key={p.key} align="right" sx={{
-                              fontWeight: 700, fontSize: isActive ? '0.82rem' : '0.72rem',
-                              color: isActive ? planActual.color : '#555', borderTop: '2px solid #ddd', py: 0.3
-                            }}>
-                              {formatARS(sub, cotizacion)}
-                            </TableCell>
-                          );
-                        })}
-                      </TableRow>
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-
-                {/* TOTAL + Descuento below modules table */}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 1, flexWrap: 'wrap' }}>
-                  <Paper sx={{ flex: 1, p: 1, bgcolor: '#f0f4ff', border: '2px solid #0066CC', borderRadius: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', minWidth: 200 }}>
-                    <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.8rem' }}>TOTAL</Typography>
-                    <Typography variant="h6" sx={{ fontWeight: 800, color: '#0066CC', lineHeight: 1 }}>{formatARS(calculos.total, cotizacion)}</Typography>
-                  </Paper>
-                  <FormControl size="small" sx={{ minWidth: 160 }}>
-                    <InputLabel sx={{ fontSize: '0.8rem' }}>Descuento</InputLabel>
-                    <Select value={descuentoSeleccionado || ''} onChange={(e) => setDescuentoSeleccionado(e.target.value || null)} label="Descuento" sx={{ fontSize: '0.85rem' }}>
-                      <MenuItem value="">Sin descuento</MenuItem>
-                      {descuentosActivos.map(d => <MenuItem key={d.id} value={d.id}>{d.nombre} ({d.porcentaje}%)</MenuItem>)}
-                    </Select>
-                  </FormControl>
-                </Box>
-              </Grid>
-
-              {/* RIGHT: Payment methods + Saved cotizaciones */}
-              <Grid item xs={12} lg={5}>
-                <Box sx={{ position: { lg: 'sticky' }, top: { lg: 70 } }}>
-                  <PaymentMatrixInline />
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5, fontSize: '0.8rem', textTransform: 'uppercase', color: '#555' }}>
-                    Formas de Pago ({periodoLabel}) — seleccioná una o más
-                  </Typography>
-                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mb: 1 }}>
-                    {metodosPagoDisponibles.map(mp => {
-                      const pct = mp.periodos[periodo]?.porcentaje || 0;
-                      const isSel = metodosPagoIds.includes(mp.id);
-                      const totalConPago = calcularTotalParaMetodo(mp);
-                      return (
-                        <Paper key={mp.id} onClick={() => toggleMetodoPago(mp.id)} elevation={0}
-                          sx={{ p: 0.8, cursor: 'pointer',
-                            border: isSel ? '2px solid #0066CC' : '1px solid #e4e4e7',
-                            bgcolor: isSel ? '#F0F7FF' : '#fff',
-                            transition: 'all 0.15s', '&:hover': { borderColor: '#0066CC' } }}>
-                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
-                              <Checkbox checked={isSel} size="small" sx={{ p: 0.3, '&.Mui-checked': { color: '#0066CC' } }} />
-                              <Box>
-                                <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.78rem', lineHeight: 1.2 }}>{mp.nombre}</Typography>
-                                {pct !== 0 && <Typography variant="caption" sx={{ color: pct < 0 ? '#2E7D32' : '#E65100', fontWeight: 600, fontSize: '0.68rem' }}>
-                                  {pct > 0 ? '+' : ''}{pct}%
-                                </Typography>}
-                              </Box>
-                            </Box>
-                            <Box sx={{ textAlign: 'right' }}>
-                              <Typography variant="body2" sx={{ fontWeight: 700, color: '#0066CC', fontSize: '0.82rem' }}>{formatARS(totalConPago, cotizacion)}</Typography>
-                            </Box>
-                          </Box>
-                        </Paper>
-                      );
-                    })}
-                    {metodosPagoDisponibles.length === 0 && (
-                      <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center', py: 1 }}>Sin métodos para {periodoLabel}</Typography>
-                    )}
-                  </Box>
-
-                  {/* Saved cotizaciones */}
-                  {cotizaciones.length > 0 && (
-                    <Paper sx={{ p: 1, mb: 1, bgcolor: '#fafafa' }}>
-                      <Typography variant="caption" sx={{ fontWeight: 700, color: '#555', textTransform: 'uppercase', fontSize: '0.7rem' }}>
-                        Cotizaciones guardadas ({cotizaciones.length})
-                      </Typography>
-                      {cotizaciones.map((c, idx) => (
-                        <Box key={c.id} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', py: 0.3, borderBottom: '1px solid #eee' }}>
-                          <Box>
-                            <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.72rem' }}>
-                              {idx + 1}. {c.plan.nombre} — {c.periodoLabel}
-                            </Typography>
-                            <Typography variant="caption" sx={{ display: 'block', color: '#0066CC', fontWeight: 600, fontSize: '0.7rem' }}>
-                              {formatARS(c.total, cotizacion)}
-                            </Typography>
-                          </Box>
-                          <IconButton size="small" onClick={() => handleEliminarCotizacion(c.id)} sx={{ p: 0.3 }}>
-                            <DeleteIcon fontSize="small" sx={{ fontSize: 16, color: '#999' }} />
-                          </IconButton>
-                        </Box>
-                      ))}
-                    </Paper>
-                  )}
-                </Box>
-              </Grid>
-            </Grid>
-
-            {/* Payment matrix is now inline in the right panel */}
-          </Box>
-        )}
-
-        {/* ==================== STEP 2: Cliente ==================== */}
-        {activeStep === 2 && (
+        {/* ==================== STEP 1: Cliente ==================== */}
+        {activeStep === 1 && (
           <Paper sx={{ p: 3 }}>
             <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>Datos del Cliente</Typography>
             <Grid container spacing={2}>
@@ -702,11 +639,11 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
           </Paper>
         )}
 
-        {/* ==================== STEP 3: Resumen ==================== */}
-        {activeStep === 3 && (planActual || cotizaciones.length > 0) && (
+        {/* ==================== STEP 2: Resumen ==================== */}
+        {activeStep === 2 && cotizaciones.length > 0 && (
           <Grid container spacing={2}>
             <Grid item xs={12} md={8}>
-              {/* All cotizaciones (saved + current if not duplicated) */}
+              {/* All cotizaciones */}
               {cotizaciones.map((c, idx) => (
                 <Paper key={c.id} sx={{ p: 2, mb: 1.5, borderLeft: `4px solid #0066CC` }}>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
@@ -738,45 +675,6 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                   )}
                 </Paper>
               ))}
-              {/* Current unsaved config — only show if no cotizaciones saved yet */}
-              {cotizaciones.length === 0 && planActual && (
-                <Paper sx={{ p: 2, mb: 2 }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                    <Box>
-                      <Typography variant="h6" sx={{ fontWeight: 600 }}>{planActual.nombre}</Typography>
-                      <Chip label={periodoLabel} size="small" sx={{ mt: 0.5 }} />
-                    </Box>
-                    <Box sx={{ textAlign: 'right' }}>
-                      <Typography variant="h5" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(calculos.total, cotizacion)}</Typography>
-                    </Box>
-                  </Box>
-                  <Divider sx={{ my: 1 }} />
-                  <Typography variant="caption" sx={{ fontWeight: 600, color: '#757575', textTransform: 'uppercase', fontSize: '0.7rem' }}>Módulos incluidos</Typography>
-                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.5, mb: 1 }}>
-                    {Object.keys(modulosSeleccionados).map(idx => {
-                      const mod = modulosConProveedor[parseInt(idx)];
-                      if (!mod) return null;
-                      return <Chip key={idx} label={mod.nombre} size="small" variant="outlined" sx={{ fontSize: '0.72rem' }} />;
-                    })}
-                  </Box>
-                  {metodosPagoIds.length > 0 && (
-                    <>
-                      <Divider sx={{ my: 1 }} />
-                      <Typography variant="caption" sx={{ fontWeight: 600, color: '#757575', textTransform: 'uppercase', fontSize: '0.7rem' }}>Formas de Pago</Typography>
-                      {getSelectedMetodosPago().map(mp => (
-                        <Box key={mp.id} sx={{ display: 'flex', justifyContent: 'space-between', mt: 0.5 }}>
-                          <Typography variant="body2" sx={{ fontSize: '0.85rem' }}>
-                            {mp.nombre} {mp.porcentaje !== 0 && <span style={{ color: mp.porcentaje < 0 ? '#2E7D32' : '#E65100' }}>({mp.porcentaje > 0 ? '+' : ''}{mp.porcentaje}%)</span>}
-                          </Typography>
-                          <Box sx={{ textAlign: 'right' }}>
-                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(mp.total, cotizacion)}</Typography>
-                          </Box>
-                        </Box>
-                      ))}
-                    </>
-                  )}
-                </Paper>
-              )}
             </Grid>
             <Grid item xs={12} md={4}>
               <Paper sx={{ p: 1.5, mb: 1.5, bgcolor: '#FFF8E1', border: '1px solid #FFE082' }}>
@@ -802,6 +700,9 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
               </Box>
             </Grid>
           </Grid>
+        )}
+        {activeStep === 2 && cotizaciones.length === 0 && (
+          <Alert severity="info">No hay cotizaciones guardadas. Volvé al paso 1 y guardá al menos una cotización.</Alert>
         )}
       </Container>
     </Box>
