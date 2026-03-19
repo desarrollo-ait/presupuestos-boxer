@@ -449,6 +449,101 @@ const Configuracion = ({ onMenuToggle }) => {
                   setPlanDetalle({ ...planDetalle, modulos: [...(planDetalle.modulos || []), newMod] });
                 }}>Agregar módulo</Button>
               )}
+
+              {/* ===== PROVEEDORES OPCIONES ===== */}
+              {(planDetalle.proveedoresOpciones || []).length > 0 && (
+                <Box sx={{ mt: 3 }}>
+                  <Divider sx={{ mb: 2 }} />
+                  <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>Opciones de Proveedores (Listas)</Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5, fontSize: '0.8rem' }}>
+                    Cada opción de listas tiene sus propios precios por período y ponderación simulada.
+                  </Typography>
+                  <TableContainer>
+                    <Table size="small">
+                      <TableHead>
+                        <TableRow>
+                          <TableCell sx={{ fontWeight: 600 }}>Listas</TableCell>
+                          <TableCell sx={{ fontWeight: 600 }}>Nombre</TableCell>
+                          <TableCell sx={{ fontWeight: 600 }} align="right">Mensual</TableCell>
+                          <TableCell sx={{ fontWeight: 600 }} align="right">Trimestral</TableCell>
+                          <TableCell sx={{ fontWeight: 600 }} align="right">Semestral</TableCell>
+                          <TableCell sx={{ fontWeight: 600 }} align="right">Anual</TableCell>
+                          <TableCell sx={{ fontWeight: 600 }} align="right">Pond. Simulada %</TableCell>
+                          {isAdmin && <TableCell sx={{ fontWeight: 600 }} align="center"></TableCell>}
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {(planDetalle.proveedoresOpciones || []).map((opt, idx) => (
+                          <TableRow key={idx}>
+                            <TableCell>
+                              {isAdmin ? (
+                                <TextField size="small" type="number" value={opt.listas || ''} variant="standard"
+                                  onChange={e => { const o = [...planDetalle.proveedoresOpciones]; o[idx] = { ...o[idx], listas: parseInt(e.target.value) || 0 }; setPlanDetalle({ ...planDetalle, proveedoresOpciones: o }); }}
+                                  sx={{ width: 50, '& input': { fontSize: '0.85rem', fontWeight: 600 } }} />
+                              ) : (
+                                <Typography variant="body2" sx={{ fontWeight: 600 }}>{opt.listas}</Typography>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {isAdmin ? (
+                                <TextField size="small" value={opt.nombre || ''} variant="standard"
+                                  onChange={e => { const o = [...planDetalle.proveedoresOpciones]; o[idx] = { ...o[idx], nombre: e.target.value }; setPlanDetalle({ ...planDetalle, proveedoresOpciones: o }); }}
+                                  sx={{ '& input': { fontSize: '0.85rem' } }} />
+                              ) : (
+                                <Typography variant="body2">{opt.nombre}</Typography>
+                              )}
+                            </TableCell>
+                            {['mensual', 'trimestral', 'semestral', 'anual'].map(per => (
+                              <TableCell key={per} align="right">
+                                {isAdmin ? (
+                                  <TextField size="small" type="number" value={opt[per] || ''} variant="standard"
+                                    onChange={e => { const o = [...planDetalle.proveedoresOpciones]; o[idx] = { ...o[idx], [per]: parseFloat(e.target.value) || 0 }; setPlanDetalle({ ...planDetalle, proveedoresOpciones: o }); }}
+                                    sx={{ width: 70, '& input': { fontSize: '0.8rem', textAlign: 'right' } }} />
+                                ) : (
+                                  opt[per] > 0 ? formatCurrency(opt[per]) : '—'
+                                )}
+                              </TableCell>
+                            ))}
+                            <TableCell align="right">
+                              {isAdmin ? (
+                                <TextField size="small" type="number" value={opt.ponderacionSimulada || ''} variant="standard"
+                                  onChange={e => { const o = [...planDetalle.proveedoresOpciones]; o[idx] = { ...o[idx], ponderacionSimulada: parseFloat(e.target.value) || 0 }; setPlanDetalle({ ...planDetalle, proveedoresOpciones: o }); }}
+                                  sx={{ width: 70, '& input': { fontSize: '0.8rem', textAlign: 'right' } }}
+                                  InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }} />
+                              ) : (
+                                <Typography variant="body2">{opt.ponderacionSimulada ? `${opt.ponderacionSimulada}%` : '—'}</Typography>
+                              )}
+                            </TableCell>
+                            {isAdmin && (
+                              <TableCell align="center">
+                                <IconButton size="small" color="error" onClick={() => {
+                                  const o = planDetalle.proveedoresOpciones.filter((_, i) => i !== idx);
+                                  setPlanDetalle({ ...planDetalle, proveedoresOpciones: o });
+                                }}><DeleteIcon fontSize="small" /></IconButton>
+                              </TableCell>
+                            )}
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
+                  {isAdmin && (
+                    <Button startIcon={<AddIcon />} sx={{ mt: 1 }} onClick={() => {
+                      const newOpt = { listas: 10, nombre: 'Proveedores - 10 listas', mensual: 0, trimestral: 0, semestral: 0, anual: 0, ponderacionSimulada: 0 };
+                      setPlanDetalle({ ...planDetalle, proveedoresOpciones: [...(planDetalle.proveedoresOpciones || []), newOpt] });
+                    }}>Agregar opción de listas</Button>
+                  )}
+                </Box>
+              )}
+              {(!planDetalle.proveedoresOpciones || planDetalle.proveedoresOpciones.length === 0) && isAdmin && (
+                <Box sx={{ mt: 3 }}>
+                  <Divider sx={{ mb: 2 }} />
+                  <Button startIcon={<AddIcon />} onClick={() => {
+                    const newOpt = { listas: 10, nombre: 'Proveedores - 10 listas', mensual: 0, trimestral: 0, semestral: 0, anual: 0, ponderacionSimulada: 0 };
+                    setPlanDetalle({ ...planDetalle, proveedoresOpciones: [newOpt] });
+                  }}>Agregar opciones de proveedores</Button>
+                </Box>
+              )}
             </DialogContent>
             <DialogActions>
               <Button onClick={() => setPlanDetalle(null)}>Cerrar</Button>

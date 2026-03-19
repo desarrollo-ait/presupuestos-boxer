@@ -203,7 +203,8 @@ const mapModuloFromDB = (m) => ({
 const mapProvOpcionFromDB = (o) => ({
   listas: o.listas, nombre: o.nombre,
   mensual: parseFloat(o.mensual || 0), trimestral: parseFloat(o.trimestral || 0),
-  semestral: parseFloat(o.semestral || 0), anual: parseFloat(o.anual || 0)
+  semestral: parseFloat(o.semestral || 0), anual: parseFloat(o.anual || 0),
+  ponderacionSimulada: parseFloat(o.ponderacion_simulada || 0)
 });
 
 const mapPlanFromDB = (p, modulos, provOpciones) => ({
@@ -341,7 +342,8 @@ export const savePlan = async (plan) => {
       if (plan.proveedoresOpciones.length > 0) {
         const provs = plan.proveedoresOpciones.map(o => ({
           plan_id: planId, listas: o.listas, nombre: o.nombre,
-          mensual: o.mensual || 0, trimestral: o.trimestral || 0, semestral: o.semestral || 0, anual: o.anual || 0
+          mensual: o.mensual || 0, trimestral: o.trimestral || 0, semestral: o.semestral || 0, anual: o.anual || 0,
+          ponderacion_simulada: o.ponderacionSimulada || 0
         }));
         await supabase.from('plan_proveedores_opciones').insert(provs);
       }

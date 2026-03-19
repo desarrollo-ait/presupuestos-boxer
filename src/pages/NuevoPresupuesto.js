@@ -91,7 +91,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     const tier = opts[tierIdx] || opts[0];
     return plan.modulos.map(mod => {
       if (mod.esProveedor && tier) {
-        return { ...mod, nombre: tier.nombre, mensual: tier.mensual, trimestral: tier.trimestral, semestral: tier.semestral, anual: tier.anual };
+        return { ...mod, nombre: tier.nombre, mensual: tier.mensual, trimestral: tier.trimestral, semestral: tier.semestral, anual: tier.anual, ponderacionSimulada: tier.ponderacionSimulada || mod.ponderacionSimulada || 0 };
       }
       return mod;
     });
