@@ -387,11 +387,11 @@ const buildDocForPlanGroup = (planNombre, groupCots, { cliente, numero, cotizaci
     ? `Presupuesto_${numero}_${planNombre}.pdf`
     : `Presupuesto_${planNombre}_${fecha.replace(/\//g, '-')}.pdf`;
 
-  return { doc, fileName };
+  return { doc, fileName, planNombre };
 };
 
 // ===== Main build: agrupa cotizaciones por plan y genera un PDF por grupo =====
-const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, metodosPago, cliente, calculos, empresa, numero, cotizacionDolar, cotizaciones }) => {
+export const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, metodosPago, cliente, calculos, empresa, numero, cotizacionDolar, cotizaciones }) => {
   const allMetodosPago = metodosPago && metodosPago.length > 0 ? metodosPago : (metodoPago ? [metodoPago] : []);
 
   // Build flat list of all cotizaciones

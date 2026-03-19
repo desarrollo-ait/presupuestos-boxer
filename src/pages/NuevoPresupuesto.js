@@ -24,9 +24,10 @@ import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import EmailIcon from '@mui/icons-material/Email';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
+import DownloadIcon from '@mui/icons-material/Download';
 import { useAuth } from '../contexts/AuthContext';
 import { getConfig, savePresupuesto, formatARS, saveCotizacion } from '../services/storage';
-import { generarPDF } from '../services/pdfGenerator';
+import { buildPDF, generarPDF } from '../services/pdfGenerator';
 
 const PERIODOS = [
   { key: 'mensual', label: 'Mensual', short: 'Mens.' },
@@ -58,6 +59,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
 
   // Multi-cotización: array de variantes guardadas (each has plan info)
   const [cotizaciones, setCotizaciones] = useState([]);
+  const [pdfDocs, setPdfDocs] = useState([]); // [{ doc, fileName, planNombre }]
 
   useEffect(() => {
     const loadConfig = async () => {
@@ -233,9 +235,9 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     const result = await savePresupuesto(presupuesto);
     if (result.success) {
       await saveCotizacion(cotizacion);
-      await generarPDF(getPDFData());
+      const pdfs = await buildPDF(getPDFData());
+      setPdfDocs(pdfs);
       setGuardado(true);
-      setTimeout(() => navigate('/guardados'), 2000);
     } else { setError('Error al guardar: ' + result.error); }
   };
 
@@ -567,7 +569,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
           )}
         </Box>
 
-        {guardado && <Alert severity="success" sx={{ mb: 1 }} icon={<CheckCircleIcon />}>Presupuesto guardado exitosamente. Redirigiendo...</Alert>}
+        {guardado && <Alert severity="success" sx={{ mb: 1 }} icon={<CheckCircleIcon />}>Presupuesto guardado exitosamente.</Alert>}
         {error && <Alert severity="error" sx={{ mb: 1 }} onClose={() => setError(null)}>{error}</Alert>}
 
         {/* Stepper + nav */}
@@ -692,7 +694,26 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                 {clienteData.telefono && <Typography variant="body2" sx={{ fontSize: '0.85rem' }}><strong>Tel:</strong> {clienteData.telefono}</Typography>}
               </Paper>
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                <Button fullWidth variant="contained" startIcon={<SaveIcon />} onClick={handleGuardar}>Guardar y crear PDF</Button>
+                {pdfDocs.length === 0 ? (
+                  <Button fullWidth variant="contained" startIcon={<SaveIcon />} onClick={handleGuardar}>Guardar y crear PDF</Button>
+                ) : (
+                  <>
+                    <Typography variant="caption" sx={{ fontWeight: 700, color: '#555', textTransform: 'uppercase', fontSize: '0.7rem' }}>
+                      {pdfDocs.length === 1 ? '1 PDF listo — hacé clic para descargar' : `${pdfDocs.length} PDFs listos — descargá cada uno`}
+                    </Typography>
+                    {pdfDocs.map(({ doc, fileName, planNombre }, i) => (
+                      <Button key={i} fullWidth variant="contained" startIcon={<DownloadIcon />}
+                        onClick={() => doc.save(fileName)}
+                        sx={{ bgcolor: '#0066CC', '&:hover': { bgcolor: '#004C99' } }}>
+                        Descargar — {planNombre}
+                      </Button>
+                    ))}
+                    <Button fullWidth variant="outlined" onClick={() => navigate('/guardados')}
+                      sx={{ mt: 0.5 }}>
+                      Ir a Guardados
+                    </Button>
+                  </>
+                )}
                 <Button fullWidth variant="outlined" startIcon={<WhatsAppIcon />} onClick={handleEnviarWhatsApp}
                   sx={{ borderColor: '#25D366', color: '#25D366', '&:hover': { borderColor: '#128C7E', bgcolor: '#25D36610' } }}>WhatsApp</Button>
                 <Button fullWidth variant="outlined" startIcon={<EmailIcon />} onClick={handleEnviarEmail}
