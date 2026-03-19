@@ -390,9 +390,11 @@ const buildDocForPlanGroup = (planNombre, groupCots, { cliente, numero, cotizaci
     doc.text(`${fecha}  \u00b7  P\u00e1g ${i}/${totalPages}`, rightX, pageHeight - 10, { align: 'right' });
   }
 
+  const sanitize = (s) => (s || '').replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ ]/g, '').trim().replace(/\s+/g, '_');
+  const clientePart = [sanitize(cliente?.nombre), sanitize(cliente?.empresa)].filter(Boolean).join('_');
   const fileName = numero
-    ? `Presupuesto_${numero}_${planNombre}.pdf`
-    : `Presupuesto_${planNombre}_${fecha.replace(/\//g, '-')}.pdf`;
+    ? `Presupuesto_${numero}_${planNombre}${clientePart ? '_' + clientePart : ''}.pdf`
+    : `Presupuesto_${planNombre}${clientePart ? '_' + clientePart : ''}_${fecha.replace(/\//g, '-')}.pdf`;
 
   return { doc, fileName, planNombre };
 };

@@ -373,6 +373,7 @@ const Configuracion = ({ onMenuToggle }) => {
                       <TableCell sx={{ fontWeight: 600 }} align="right">Trimestral</TableCell>
                       <TableCell sx={{ fontWeight: 600 }} align="right">Semestral</TableCell>
                       <TableCell sx={{ fontWeight: 600 }} align="right">Anual</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }} align="right">Pond. Simulada %</TableCell>
                       {isAdmin && <TableCell sx={{ fontWeight: 600 }} align="center"></TableCell>}
                     </TableRow>
                   </TableHead>
@@ -407,6 +408,16 @@ const Configuracion = ({ onMenuToggle }) => {
                             )}
                           </TableCell>
                         ))}
+                        <TableCell align="right">
+                          {isAdmin ? (
+                            <TextField size="small" type="number" value={mod.ponderacionSimulada || ''} variant="standard"
+                              onChange={e => { const m = [...planDetalle.modulos]; m[idx] = { ...m[idx], ponderacionSimulada: parseFloat(e.target.value) || 0 }; setPlanDetalle({ ...planDetalle, modulos: m }); }}
+                              sx={{ width: 70, '& input': { fontSize: '0.8rem', textAlign: 'right' } }}
+                              InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }} />
+                          ) : (
+                            <Typography variant="body2">{mod.ponderacionSimulada ? `${mod.ponderacionSimulada}%` : '—'}</Typography>
+                          )}
+                        </TableCell>
                         {isAdmin && (
                           <TableCell align="center">
                             <IconButton size="small" color="error" onClick={() => {
@@ -424,6 +435,9 @@ const Configuracion = ({ onMenuToggle }) => {
                           {formatCurrency((planDetalle.modulos || []).filter(m => m.habilitadoVenta).reduce((s, m) => s + (m[per] || 0), 0))}
                         </TableCell>
                       ))}
+                      <TableCell align="right" sx={{ fontWeight: 700, color: planDetalle.color }}>
+                        {((planDetalle.modulos || []).filter(m => m.habilitadoVenta).reduce((s, m) => s + (m.ponderacionSimulada || 0), 0)).toFixed(1)}%
+                      </TableCell>
                       {isAdmin && <TableCell />}
                     </TableRow>
                   </TableBody>
@@ -431,7 +445,7 @@ const Configuracion = ({ onMenuToggle }) => {
               </TableContainer>
               {isAdmin && (
                 <Button startIcon={<AddIcon />} sx={{ mt: 1 }} onClick={() => {
-                  const newMod = { nombre: 'Nuevo módulo', ponderacion: 10, habilitadoVenta: true, mensual: 0, trimestral: 0, semestral: 0, anual: 0 };
+                  const newMod = { nombre: 'Nuevo módulo', ponderacion: 10, habilitadoVenta: true, mensual: 0, trimestral: 0, semestral: 0, anual: 0, ponderacionSimulada: 0 };
                   setPlanDetalle({ ...planDetalle, modulos: [...(planDetalle.modulos || []), newMod] });
                 }}>Agregar módulo</Button>
               )}

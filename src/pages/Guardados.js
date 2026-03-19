@@ -440,6 +440,7 @@ const Guardados = ({ onMenuToggle }) => {
                                 <TableCell sx={{ fontWeight: 700, fontSize: '0.75rem' }}>Módulo</TableCell>
                                 <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.75rem' }}>Precio (ARS)</TableCell>
                                 <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.75rem' }}>Precio (USD)</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.75rem' }}>Pond. Simulada %</TableCell>
                               </TableRow>
                             </TableHead>
                             <TableBody>
@@ -456,6 +457,11 @@ const Guardados = ({ onMenuToggle }) => {
                                       {fmtUSD(m.precio)}
                                     </Typography>
                                   </TableCell>
+                                  <TableCell align="right">
+                                    <Typography variant="body2" sx={{ fontSize: '0.78rem', color: '#555' }}>
+                                      {m.ponderacionSimulada ? `${m.ponderacionSimulada}%` : '—'}
+                                    </Typography>
+                                  </TableCell>
                                 </TableRow>
                               ))}
                               <TableRow sx={{ bgcolor: '#f0f4ff' }}>
@@ -465,6 +471,9 @@ const Guardados = ({ onMenuToggle }) => {
                                 </TableCell>
                                 <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.78rem', color: '#888', borderTop: '2px solid #ddd' }}>
                                   {fmtUSD(optModulos.reduce((acc, m) => acc + (m.precio || 0), 0))}
+                                </TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.82rem', color: '#555', borderTop: '2px solid #ddd' }}>
+                                  {optModulos.reduce((acc, m) => acc + (m.ponderacionSimulada || 0), 0).toFixed(1)}%
                                 </TableCell>
                               </TableRow>
                             </TableBody>

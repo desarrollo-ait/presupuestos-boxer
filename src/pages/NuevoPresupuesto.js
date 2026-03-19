@@ -171,7 +171,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     const det = [];
     Object.keys(ps.modulos).forEach(idx => {
       const mod = mods[parseInt(idx)];
-      if (mod) det.push({ nombre: mod.nombre, precio: mod[periodo] || 0 });
+      if (mod) det.push({ nombre: mod.nombre, precio: mod[periodo] || 0, ponderacionSimulada: mod.ponderacionSimulada || 0 });
     });
     return det;
   };

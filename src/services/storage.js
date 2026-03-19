@@ -193,6 +193,7 @@ const saveLocalPresupuestos = (list) => {
 
 const mapModuloFromDB = (m) => ({
   nombre: m.nombre, ponderacion: parseFloat(m.ponderacion || 0),
+  ponderacionSimulada: parseFloat(m.ponderacion_simulada || 0),
   habilitadoVenta: m.habilitado_venta, esProveedor: m.es_proveedor || false,
   mensual: parseFloat(m.mensual || 0), trimestral: parseFloat(m.trimestral || 0),
   semestral: parseFloat(m.semestral || 0), anual: parseFloat(m.anual || 0),
@@ -327,6 +328,7 @@ export const savePlan = async (plan) => {
     if (plan.modulos && plan.modulos.length > 0) {
       const mods = plan.modulos.map((m, idx) => ({
         plan_id: planId, nombre: m.nombre, ponderacion: m.ponderacion || 0,
+        ponderacion_simulada: m.ponderacionSimulada || 0,
         habilitado_venta: m.habilitadoVenta, es_proveedor: m.esProveedor || false,
         mensual: m.mensual || 0, trimestral: m.trimestral || 0, semestral: m.semestral || 0, anual: m.anual || 0, orden: idx
       }));
