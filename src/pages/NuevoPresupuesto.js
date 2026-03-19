@@ -452,6 +452,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                         </TableRow>
                       );
                     })}
+                    {/* Subtotal row */}
                     <TableRow sx={{ bgcolor: '#f8f9fa' }}>
                       <TableCell colSpan={2} sx={{ fontWeight: 700, fontSize: '0.75rem', borderTop: '2px solid #ddd', py: 0.3 }}>Subtotal</TableCell>
                       {PERIODOS.map(p => {
@@ -467,51 +468,61 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                         );
                       })}
                     </TableRow>
+                    {/* Dto x Plazo row */}
+                    {config.descuentosPlazo && Object.values(config.descuentosPlazo).some(v => v > 0) && (
+                      <TableRow sx={{ bgcolor: '#f0faf0' }}>
+                        <TableCell colSpan={2} sx={{ fontSize: '0.7rem', color: '#2E7D32', fontWeight: 600, py: 0.2 }}>Dto. x Plazo</TableCell>
+                        {PERIODOS.map(p => {
+                          const pct = (config.descuentosPlazo || {})[p.key] || 0;
+                          const sub = getSubtotalForPlan(plan, p.key);
+                          const isActive = periodo === p.key;
+                          return (
+                            <TableCell key={p.key} align="right" sx={{
+                              fontSize: isActive ? '0.75rem' : '0.68rem', color: '#2E7D32', py: 0.2, fontWeight: isActive ? 700 : 400
+                            }}>
+                              {pct > 0 ? `-${pct}% (${formatARS(sub * pct / 100, cotizacion)})` : '—'}
+                            </TableCell>
+                          );
+                        })}
+                      </TableRow>
+                    )}
+                    {/* TOTAL row (after plazo discount) */}
+                    <TableRow sx={{ bgcolor: plan.color + '12' }}>
+                      <TableCell colSpan={2} sx={{ fontWeight: 800, fontSize: '0.8rem', py: 0.5, borderTop: '2px solid ' + plan.color }}>TOTAL</TableCell>
+                      {PERIODOS.map(p => {
+                        const sub = getSubtotalForPlan(plan, p.key);
+                        const pct = (config.descuentosPlazo || {})[p.key] || 0;
+                        const totalPlazo = sub - sub * (pct / 100);
+                        const isActive = periodo === p.key;
+                        return (
+                          <TableCell key={p.key} align="right" sx={{
+                            fontWeight: 800, fontSize: isActive ? '0.88rem' : '0.75rem',
+                            color: isActive ? plan.color : '#333', py: 0.5, borderTop: '2px solid ' + plan.color
+                          }}>
+                            {formatARS(totalPlazo, cotizacion)}
+                          </TableCell>
+                        );
+                      })}
+                    </TableRow>
                   </TableBody>
                 </Table>
               </TableContainer>
 
-              {/* Subtotal, Plazo discount, Commercial discount, TOTAL */}
-              <Paper sx={{ mt: 1, p: 1.2, border: `2px solid ${plan.color}`, borderRadius: 2, bgcolor: plan.color + '06' }}>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.78rem', color: '#555' }}>Subtotal</Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.82rem' }}>{formatARS(calc.subtotal, cotizacion)}</Typography>
-                </Box>
-                {calc.descuentoPlazoPct > 0 && (
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.3 }}>
-                    <Typography variant="body2" sx={{ fontSize: '0.75rem', color: '#2E7D32' }}>
-                      Dto. x Plazo ({periodoLabel}) -{calc.descuentoPlazoPct}%
-                    </Typography>
-                    <Typography variant="body2" sx={{ fontSize: '0.78rem', color: '#2E7D32', fontWeight: 600 }}>
-                      -{formatARS(calc.descuentoPlazoMonto, cotizacion)}
-                    </Typography>
-                  </Box>
-                )}
+              {/* Descuento comercial selector */}
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 1, flexWrap: 'wrap' }}>
+                <FormControl size="small" sx={{ minWidth: 200 }}>
+                  <InputLabel sx={{ fontSize: '0.8rem' }}>Descuento comercial</InputLabel>
+                  <Select value={ps.descuentoId || ''} onChange={(e) => updatePlanState(plan.id, 'descuentoId', e.target.value || null)} label="Descuento comercial" sx={{ fontSize: '0.85rem' }}>
+                    <MenuItem value="">Sin descuento</MenuItem>
+                    {descuentosActivos.map(d => <MenuItem key={d.id} value={d.id}>{d.nombre} ({d.porcentaje}%)</MenuItem>)}
+                  </Select>
+                </FormControl>
                 {calc.descuentoMonto > 0 && (
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.3 }}>
-                    <Typography variant="body2" sx={{ fontSize: '0.75rem', color: '#2E7D32' }}>
-                      Dto. {config.descuentos.find(d => d.id === ps.descuentoId)?.nombre || ''}
-                    </Typography>
-                    <Typography variant="body2" sx={{ fontSize: '0.78rem', color: '#2E7D32', fontWeight: 600 }}>
-                      -{formatARS(calc.descuentoMonto, cotizacion)}
-                    </Typography>
-                  </Box>
+                  <Typography variant="body2" sx={{ fontSize: '0.78rem', color: '#2E7D32', fontWeight: 600 }}>
+                    -{formatARS(calc.descuentoMonto, cotizacion)} ({config.descuentos.find(d => d.id === ps.descuentoId)?.nombre})
+                  </Typography>
                 )}
-                <Divider sx={{ my: 0.5 }} />
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>TOTAL</Typography>
-                  <Typography variant="h6" sx={{ fontWeight: 800, color: plan.color, lineHeight: 1 }}>{formatARS(calc.total, cotizacion)}</Typography>
-                </Box>
-                <Box sx={{ mt: 0.8 }}>
-                  <FormControl size="small" fullWidth>
-                    <InputLabel sx={{ fontSize: '0.8rem' }}>Descuento comercial</InputLabel>
-                    <Select value={ps.descuentoId || ''} onChange={(e) => updatePlanState(plan.id, 'descuentoId', e.target.value || null)} label="Descuento comercial" sx={{ fontSize: '0.85rem' }}>
-                      <MenuItem value="">Sin descuento</MenuItem>
-                      {descuentosActivos.map(d => <MenuItem key={d.id} value={d.id}>{d.nombre} ({d.porcentaje}%)</MenuItem>)}
-                    </Select>
-                  </FormControl>
-                </Box>
-              </Paper>
+              </Box>
             </Grid>
 
             {/* RIGHT: Payment methods + Saved cotizaciones for this plan */}
