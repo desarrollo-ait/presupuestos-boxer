@@ -442,10 +442,16 @@ const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, met
   return results;
 };
 
-// Descargar PDF(s)
+// Descargar PDF(s) — one per plan group, with delay to avoid browser blocking
 export const generarPDF = async (data) => {
   const results = await buildPDF(data);
-  results.forEach(({ doc, fileName }) => doc.save(fileName));
+  for (let i = 0; i < results.length; i++) {
+    if (i > 0) {
+      // Browsers block simultaneous programmatic downloads — wait between each
+      await new Promise(resolve => setTimeout(resolve, 1200));
+    }
+    results[i].doc.save(results[i].fileName);
+  }
 };
 
 // Obtener blob(s) del PDF para compartir via WhatsApp / Email
