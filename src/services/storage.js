@@ -145,6 +145,12 @@ const DEFAULT_CONFIG = {
     { id: 1, nombre: 'Referido', porcentaje: 10, activo: true },
     { id: 2, nombre: 'Promoción especial', porcentaje: 15, activo: true }
   ],
+  descuentosPlazo: {
+    mensual: 0,
+    trimestral: 5,
+    semestral: 10,
+    anual: 15
+  },
   cotizacionDolar: 1200,
   empresa: { nombre: 'Boxer Gestión', cuit: '', direccion: '', telefono: '', email: '', logo: '' }
 };
@@ -277,12 +283,13 @@ export const getConfig = async () => {
       adicionales: [],
       metodosPago: (metodosRes.data || []).map(mp => mapMetodoPagoFromDB(mp, periodosByMetodo[mp.id] || [])),
       descuentos: (descuentosRes.data || []).map(d => ({ id: d.id, nombre: d.nombre, porcentaje: parseFloat(d.porcentaje), activo: d.activo })),
+      descuentosPlazo: empresaData.descuentos_plazo || DEFAULT_CONFIG.descuentosPlazo,
       cotizacionDolar: parseFloat(empresaData.cotizacion_dolar || 1200),
       empresa: { nombre: empresaData.nombre || '', cuit: empresaData.cuit || '', direccion: empresaData.direccion || '', telefono: empresaData.telefono || '', email: empresaData.email || '', logo: empresaData.logo || '' }
     };
   } catch (e) {
     console.error('Error al obtener config:', e);
-    return { planes: [], adicionales: [], metodosPago: [], descuentos: [], empresa: DEFAULT_CONFIG.empresa, cotizacionDolar: 1200 };
+    return { planes: [], adicionales: [], metodosPago: [], descuentos: [], descuentosPlazo: DEFAULT_CONFIG.descuentosPlazo, empresa: DEFAULT_CONFIG.empresa, cotizacionDolar: 1200 };
   }
 };
 
@@ -290,6 +297,21 @@ export const saveConfig = async (config) => {
   if (!isSupabaseConfigured) return saveLocalConfig(config);
   if (config.empresa) return saveEmpresa(config.empresa);
   return { success: true };
+};
+
+export const saveDescuentosPlazo = async (descuentosPlazo) => {
+  if (!isSupabaseConfigured) {
+    const config = getLocalConfig();
+    config.descuentosPlazo = descuentosPlazo;
+    return saveLocalConfig(config);
+  }
+  try {
+    const { error } = await supabase.from('empresa').update({ descuentos_plazo: descuentosPlazo }).not('id', 'is', null);
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
 };
 
 // =============== PLANES ===============

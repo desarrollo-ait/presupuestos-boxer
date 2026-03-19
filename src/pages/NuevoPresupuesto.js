@@ -110,36 +110,36 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     return total;
   };
 
-  // Helper: calculos for a plan
+  // Helper: get plazo discount % for current period
+  const getDescuentoPlazoPct = () => {
+    if (!config || !config.descuentosPlazo) return 0;
+    return config.descuentosPlazo[periodo] || 0;
+  };
+
+  // Helper: calculos for a plan (subtotal → plazo discount → commercial discount → total)
   const getCalculosForPlan = (plan) => {
     const ps = planStates[plan.id];
-    if (!ps) return { subtotal: 0, total: 0, descuentoMonto: 0 };
+    if (!ps) return { subtotal: 0, total: 0, descuentoMonto: 0, descuentoPlazoPct: 0, descuentoPlazoMonto: 0 };
     const subtotal = getSubtotalForPlan(plan, periodo);
-    const firstMpId = ps.metodosPagoIds[0];
-    const firstMp = firstMpId && config ? (config.metodosPago || []).find(m => m.id === firstMpId) : null;
-    let ajustePago = 0;
-    if (firstMp) ajustePago = subtotal * ((firstMp.periodos[periodo]?.porcentaje || 0) / 100);
-    const totalConPago = subtotal + ajustePago;
+    // 1. Plazo discount
+    const plazoPct = getDescuentoPlazoPct();
+    const descuentoPlazoMonto = subtotal * (plazoPct / 100);
+    const totalTrasPlazo = subtotal - descuentoPlazoMonto;
+    // 2. Commercial discount (Referido, etc.)
     let descuentoMonto = 0;
     if (ps.descuentoId && config) {
       const desc = config.descuentos.find(d => d.id === ps.descuentoId);
-      if (desc) descuentoMonto = totalConPago * (desc.porcentaje / 100);
+      if (desc) descuentoMonto = totalTrasPlazo * (desc.porcentaje / 100);
     }
-    return { subtotal, total: totalConPago - descuentoMonto, descuentoMonto };
+    const total = totalTrasPlazo - descuentoMonto;
+    return { subtotal, total, descuentoMonto, descuentoPlazoPct: plazoPct, descuentoPlazoMonto };
   };
 
-  // Helper: total for a specific payment method on a plan
+  // Helper: total for a specific payment method on a plan (uses already-discounted total)
   const calcularTotalParaMetodoPlan = (plan, mp) => {
-    const ps = planStates[plan.id];
-    if (!ps) return 0;
-    const subtotal = getSubtotalForPlan(plan, periodo);
+    const calc = getCalculosForPlan(plan);
     const pct = mp.periodos[periodo]?.porcentaje || 0;
-    let totalConPago = subtotal + subtotal * (pct / 100);
-    if (ps.descuentoId && config) {
-      const desc = config.descuentos.find(d => d.id === ps.descuentoId);
-      if (desc) totalConPago -= totalConPago * (desc.porcentaje / 100);
-    }
-    return totalConPago;
+    return calc.total + calc.total * (pct / 100);
   };
 
   const descuentosActivos = useMemo(() => {
@@ -471,20 +471,47 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                 </Table>
               </TableContainer>
 
-              {/* TOTAL + Descuento below modules table */}
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 1, flexWrap: 'wrap' }}>
-                <Paper sx={{ flex: 1, p: 1, bgcolor: plan.color + '10', border: `2px solid ${plan.color}`, borderRadius: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', minWidth: 200 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.8rem' }}>TOTAL</Typography>
+              {/* Subtotal, Plazo discount, Commercial discount, TOTAL */}
+              <Paper sx={{ mt: 1, p: 1.2, border: `2px solid ${plan.color}`, borderRadius: 2, bgcolor: plan.color + '06' }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.78rem', color: '#555' }}>Subtotal</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.82rem' }}>{formatARS(calc.subtotal, cotizacion)}</Typography>
+                </Box>
+                {calc.descuentoPlazoPct > 0 && (
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.3 }}>
+                    <Typography variant="body2" sx={{ fontSize: '0.75rem', color: '#2E7D32' }}>
+                      Dto. x Plazo ({periodoLabel}) -{calc.descuentoPlazoPct}%
+                    </Typography>
+                    <Typography variant="body2" sx={{ fontSize: '0.78rem', color: '#2E7D32', fontWeight: 600 }}>
+                      -{formatARS(calc.descuentoPlazoMonto, cotizacion)}
+                    </Typography>
+                  </Box>
+                )}
+                {calc.descuentoMonto > 0 && (
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.3 }}>
+                    <Typography variant="body2" sx={{ fontSize: '0.75rem', color: '#2E7D32' }}>
+                      Dto. {config.descuentos.find(d => d.id === ps.descuentoId)?.nombre || ''}
+                    </Typography>
+                    <Typography variant="body2" sx={{ fontSize: '0.78rem', color: '#2E7D32', fontWeight: 600 }}>
+                      -{formatARS(calc.descuentoMonto, cotizacion)}
+                    </Typography>
+                  </Box>
+                )}
+                <Divider sx={{ my: 0.5 }} />
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>TOTAL</Typography>
                   <Typography variant="h6" sx={{ fontWeight: 800, color: plan.color, lineHeight: 1 }}>{formatARS(calc.total, cotizacion)}</Typography>
-                </Paper>
-                <FormControl size="small" sx={{ minWidth: 160 }}>
-                  <InputLabel sx={{ fontSize: '0.8rem' }}>Descuento</InputLabel>
-                  <Select value={ps.descuentoId || ''} onChange={(e) => updatePlanState(plan.id, 'descuentoId', e.target.value || null)} label="Descuento" sx={{ fontSize: '0.85rem' }}>
-                    <MenuItem value="">Sin descuento</MenuItem>
-                    {descuentosActivos.map(d => <MenuItem key={d.id} value={d.id}>{d.nombre} ({d.porcentaje}%)</MenuItem>)}
-                  </Select>
-                </FormControl>
-              </Box>
+                </Box>
+                <Box sx={{ mt: 0.8 }}>
+                  <FormControl size="small" fullWidth>
+                    <InputLabel sx={{ fontSize: '0.8rem' }}>Descuento comercial</InputLabel>
+                    <Select value={ps.descuentoId || ''} onChange={(e) => updatePlanState(plan.id, 'descuentoId', e.target.value || null)} label="Descuento comercial" sx={{ fontSize: '0.85rem' }}>
+                      <MenuItem value="">Sin descuento</MenuItem>
+                      {descuentosActivos.map(d => <MenuItem key={d.id} value={d.id}>{d.nombre} ({d.porcentaje}%)</MenuItem>)}
+                    </Select>
+                  </FormControl>
+                </Box>
+              </Paper>
             </Grid>
 
             {/* RIGHT: Payment methods + Saved cotizaciones for this plan */}

@@ -18,7 +18,7 @@ import CancelIcon from '@mui/icons-material/Cancel';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import {
-  getConfig, saveDescuento, deleteDescuento, saveCotizacion, savePlan, formatCurrency, saveMetodoPago, deleteMetodoPago
+  getConfig, saveDescuento, deleteDescuento, saveCotizacion, savePlan, formatCurrency, saveMetodoPago, deleteMetodoPago, saveDescuentosPlazo
 } from '../services/storage';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -346,6 +346,54 @@ const Configuracion = ({ onMenuToggle }) => {
                 </TableBody>
               </Table>
             </TableContainer>
+
+            {/* --- Descuentos x Plazo Contratado --- */}
+            <Box sx={{ mt: 4 }}>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>Descuentos x Plazo Contratado</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                Descuento automático sobre el subtotal según el período de contratación seleccionado.
+              </Typography>
+              <TableContainer component={Paper}>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow sx={{ bgcolor: '#f5f5f5' }}>
+                      <TableCell sx={{ fontWeight: 600 }}>Período</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }} align="right">Descuento %</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {['mensual', 'trimestral', 'semestral', 'anual'].map(per => {
+                      const labels = { mensual: 'Mensual', trimestral: 'Trimestral', semestral: 'Semestral', anual: 'Anual' };
+                      const val = (config.descuentosPlazo || {})[per] || 0;
+                      return (
+                        <TableRow key={per}>
+                          <TableCell><Typography variant="body2" sx={{ fontWeight: 600 }}>{labels[per]}</Typography></TableCell>
+                          <TableCell align="right">
+                            {isAdmin ? (
+                              <TextField
+                                size="small" type="number" variant="standard"
+                                value={val}
+                                onChange={async (e) => {
+                                  const newVal = parseFloat(e.target.value) || 0;
+                                  const updated = { ...(config.descuentosPlazo || {}), [per]: newVal };
+                                  setConfig(prev => ({ ...prev, descuentosPlazo: updated }));
+                                  await saveDescuentosPlazo(updated);
+                                }}
+                                InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }}
+                                sx={{ width: 90 }}
+                                inputProps={{ style: { textAlign: 'right' } }}
+                              />
+                            ) : (
+                              <Typography variant="body2" sx={{ fontWeight: 700 }}>{val}%</Typography>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </Box>
           </>
         )}
 
