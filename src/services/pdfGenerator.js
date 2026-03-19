@@ -8,6 +8,7 @@ import jsPDF from 'jspdf';
 
 // ===== Helpers =====
 const fmtARS = (amount, cotiz) => '$ ' + new Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format((amount || 0) * (cotiz || 1));
+const fmtUSD = (amount) => 'USD ' + new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(amount || 0);
 const BLUE = [24, 24, 27];       // #18181b near-black
 const ACCENT = [0, 102, 204];    // #0066CC
 const GRAY = [120, 120, 120];
@@ -198,7 +199,7 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(...GRAY);
-    doc.text('FORMAS DE INVERSI\u00d3N (IVA incluido)', margin, y);
+    doc.text('FORMAS DE INVERSI\u00d3N (C/IVA)', margin, y);
     y += 5;
 
     // Table header
@@ -208,7 +209,7 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
     doc.setFontSize(7);
     doc.setTextColor(...GRAY);
     doc.text('Forma de Pago', margin, y + 3);
-    doc.text('Total + IVA', margin + contentW * 0.48, y + 3);
+    doc.text('Total C/IVA', margin + contentW * 0.48, y + 3);
     doc.text('Cuota', margin + contentW * 0.70, y + 3);
     doc.text('Recargo / Descuento', rightX, y + 3, { align: 'right' });
     y += 5;
@@ -218,7 +219,8 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
     metodos.forEach((mp) => {
       y = checkPage(doc, y, 15);
       const totalBase = mp.total || total;
-      const totalMP = totalBase * 1.21;
+      const isStripe = /stripe/i.test(mp.nombre);
+      const totalMP = isStripe ? totalBase : totalBase * 1.21;
       const pct = mp.porcentaje || 0;
       const cuotasMatch = mp.nombre.match(/(\d+)\s*cuota/i);
       const numCuotas = cuotasMatch ? parseInt(cuotasMatch[1]) : 0;
@@ -230,17 +232,22 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
       doc.setTextColor(...BLUE);
       doc.text(mp.nombre, margin, y + 3);
 
-      // Total ARS con IVA
+      // Total: USD sin IVA para Stripe, ARS C/IVA para el resto
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8.5);
-      doc.text(fmtARS(totalMP, cotiz), margin + contentW * 0.48, y + 3);
+      if (isStripe) {
+        doc.text(fmtUSD(totalBase), margin + contentW * 0.48, y + 3);
+      } else {
+        doc.text(fmtARS(totalMP, cotiz), margin + contentW * 0.48, y + 3);
+      }
 
       // Cuota
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.5);
       doc.setTextColor(...GRAY);
       if (numCuotas > 0) {
-        doc.text(`${numCuotas}x ${fmtARS(valorCuota, cotiz)}`, margin + contentW * 0.70, y + 3);
+        const cuotaStr = isStripe ? fmtUSD(valorCuota) : fmtARS(valorCuota, cotiz);
+        doc.text(`${numCuotas}x ${cuotaStr}`, margin + contentW * 0.70, y + 3);
       } else {
         doc.text('\u2014', margin + contentW * 0.70, y + 3);
       }
@@ -266,7 +273,7 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
     doc.setTextColor(...ACCENT);
-    doc.text(`Total + IVA: ${fmtARS(totalConIVA, cotiz)}`, margin, y);
+    doc.text(`Total C/IVA: ${fmtARS(totalConIVA, cotiz)}`, margin, y);
     y += 7;
   }
 
@@ -312,10 +319,15 @@ const buildDocForPlanGroup = (planNombre, groupCots, { cliente, numero, cotizaci
   doc.setTextColor(...BLUE);
   doc.text('Presupuesto', margin, y + 4);
 
+  if (numero) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(...ACCENT);
+    doc.text(`N\u00b0 ${numero}`, rightX, y - 1, { align: 'right' });
+  }
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(...GRAY);
-  if (numero) doc.text(`#${numero}`, rightX, y - 1, { align: 'right' });
   doc.text(fecha, rightX, y + 4, { align: 'right' });
   y += 9;
 

@@ -239,13 +239,14 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     const result = await savePresupuesto(presupuesto);
     if (result.success) {
       await saveCotizacion(cotizacion);
-      await generarPDF(getPDFData());
+      const savedNumero = result.presupuesto?.numero || presupuesto.numero;
+      await generarPDF(getPDFData(savedNumero));
       setGuardado(true);
       setTimeout(() => navigate('/guardados'), 2500);
     } else { setError('Error al guardar: ' + result.error); }
   };
 
-  const getPDFData = () => ({
+  const getPDFData = (numero) => ({
     plan: cotizaciones[0]?.plan,
     periodo,
     adicionales: cotizaciones[0]?.modulos || [],
@@ -255,6 +256,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     cliente: clienteData,
     calculos: { precioPlan: cotizaciones[0]?.subtotal || 0, subtotal: cotizaciones[0]?.subtotal || 0, descuento: 0, total: cotizaciones[0]?.total || 0 },
     empresa: config.empresa, cotizacionDolar: cotizacion,
+    numero: numero || null,
     cotizaciones: cotizaciones
   });
 

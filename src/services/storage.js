@@ -550,7 +550,7 @@ export const savePresupuesto = async (presupuesto) => {
         if (idx !== -1) list[idx] = { ...presupuesto, updatedAt: new Date().toISOString() };
       } else {
         presupuesto.id = Math.max(...list.map(p => p.id), 0) + 1;
-        presupuesto.numero = Math.max(...list.map(p => p.numero || 0), 0) + 1;
+        presupuesto.numero = Math.max(...list.map(p => p.numero || 0), 1000000) + 1;
         presupuesto.createdAt = new Date().toISOString();
         presupuesto.updatedAt = new Date().toISOString();
         list.push(presupuesto);
@@ -592,6 +592,10 @@ export const savePresupuesto = async (presupuesto) => {
       if (error) return { success: false, error: error.message };
       return { success: true, presupuesto };
     } else {
+      // Generate auto-incrementing numero starting at 1000001
+      const { data: maxRow } = await supabase.from('presupuestos').select('numero').order('numero', { ascending: false }).limit(1);
+      const maxNumero = maxRow && maxRow.length > 0 ? (maxRow[0].numero || 1000000) : 1000000;
+      dbData.numero = Math.max(maxNumero, 1000000) + 1;
       const { data, error } = await supabase.from('presupuestos').insert(dbData).select().single();
       if (error) return { success: false, error: error.message };
       return { success: true, presupuesto: mapPresupuestoFromDB(data) };
