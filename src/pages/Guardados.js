@@ -9,7 +9,7 @@ import {
   TableContainer, TableHead, TableRow, Chip, Button, TextField,
   InputAdornment, IconButton, Dialog, DialogContent,
   DialogActions, Alert, Grid, useMediaQuery, useTheme,
-  Card, CardContent, CardActions, Collapse
+  Card, CardContent, CardActions, Collapse, Tabs, Tab
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -34,6 +34,7 @@ const Guardados = ({ onMenuToggle }) => {
 
   const [presupuestos, setPresupuestos] = useState([]);
   const [dialogDetalle, setDialogDetalle] = useState(null);
+  const [detalleTab, setDetalleTab] = useState(0);
   const [error, setError] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
   const [cotizacion, setCotizacion] = useState(1200);
@@ -323,21 +324,28 @@ const Guardados = ({ onMenuToggle }) => {
         )}
       </Container>
 
-      {/* Dialog Detalle — Redesign */}
-      <Dialog open={!!dialogDetalle} onClose={() => setDialogDetalle(null)} maxWidth="md" fullWidth
+      {/* Dialog Detalle — Tabs per plan */}
+      <Dialog open={!!dialogDetalle} onClose={() => { setDialogDetalle(null); setDetalleTab(0); }} maxWidth="md" fullWidth
         PaperProps={{ sx: { borderRadius: 3, overflow: 'hidden' } }}>
         {dialogDetalle && (() => {
           const d = dialogDetalle;
           const cDolar = d.cotizacionDolar || cotizacion;
-          const modulos = d.adicionales || d.modulos || [];
-          const metodos = d.metodosPago || (d.metodoPago ? [d.metodoPago] : []);
           const cotizacionesArr = d.cotizaciones || [];
-          // Build all options: main + additional cotizaciones
+          // Build all options from cotizaciones; fallback to main plan
           const opciones = [];
-          if (d.plan) {
+          if (cotizacionesArr.length > 0) {
+            cotizacionesArr.forEach(c => opciones.push({ plan: c.plan, periodo: c.periodo, periodoLabel: c.periodoLabel, modulos: c.modulos || [], metodosPago: c.metodosPago || [], total: c.total, descuento: c.descuento }));
+          } else if (d.plan) {
+            const modulos = d.adicionales || d.modulos || [];
+            const metodos = d.metodosPago || (d.metodoPago ? [d.metodoPago] : []);
             opciones.push({ plan: d.plan, periodo: d.plan?.periodo, modulos, metodosPago: metodos, total: d.total, descuento: d.descuento, descuentoMonto: d.descuentoMonto, subtotal: d.subtotal });
           }
-          cotizacionesArr.forEach(c => opciones.push({ plan: c.plan, periodo: c.periodo, periodoLabel: c.periodoLabel, modulos: c.modulos || [], metodosPago: c.metodosPago || [], total: c.total, descuento: c.descuento }));
+          const fmtUSD = (v) => 'USD ' + new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v || 0);
+          const safeTab = Math.min(detalleTab, opciones.length - 1);
+          const currentOpt = opciones[safeTab] || opciones[0];
+          const pLabel = currentOpt?.periodoLabel || PERIODO_LABEL[currentOpt?.periodo] || 'Mensual';
+          const optModulos = currentOpt?.modulos || [];
+          const optMetodos = currentOpt?.metodosPago || [];
           return (
             <>
               {/* Header bar */}
@@ -357,163 +365,210 @@ const Guardados = ({ onMenuToggle }) => {
                 </Box>
               </Box>
 
-              <DialogContent sx={{ p: 0 }}>
-                {/* Cliente strip */}
-                <Box sx={{ px: 3, py: 1.5, bgcolor: '#f8f9fa', borderBottom: '1px solid #eee', display: 'flex', flexWrap: 'wrap', gap: 3 }}>
-                  {d.cliente?.nombre && (
-                    <Box>
-                      <Typography variant="caption" sx={{ color: '#999', fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Cliente</Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>{d.cliente.nombre}</Typography>
-                    </Box>
-                  )}
-                  {d.cliente?.empresa && (
-                    <Box>
-                      <Typography variant="caption" sx={{ color: '#999', fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Empresa</Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>{d.cliente.empresa}</Typography>
-                    </Box>
-                  )}
-                  {d.cliente?.telefono && (
-                    <Box>
-                      <Typography variant="caption" sx={{ color: '#999', fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Teléfono</Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>{d.cliente.telefono}</Typography>
-                    </Box>
-                  )}
-                  {d.cliente?.email && (
-                    <Box>
-                      <Typography variant="caption" sx={{ color: '#999', fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Email</Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>{d.cliente.email}</Typography>
-                    </Box>
-                  )}
-                </Box>
-
-                {/* Options sections */}
-                <Box sx={{ px: 3, py: 2 }}>
-                  {opciones.map((opt, idx) => {
-                    const pLabel = opt.periodoLabel || PERIODO_LABEL[opt.periodo] || 'Mensual';
-                    const optModulos = opt.modulos || [];
-                    const optMetodos = opt.metodosPago || [];
-                    return (
-                      <Paper key={idx} variant="outlined" sx={{ mb: 2, borderRadius: 2, overflow: 'hidden' }}>
-                        {/* Option header */}
-                        <Box sx={{ px: 2, py: 1, bgcolor: '#0066CC', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <Typography variant="body2" sx={{ fontWeight: 700, color: '#fff', fontSize: '0.82rem' }}>
-                            OPCIÓN {idx + 1}
-                          </Typography>
-                          <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.85)', fontSize: '0.8rem' }}>
-                            {opt.plan?.nombre} — {pLabel}
-                          </Typography>
-                        </Box>
-
-                        <Box sx={{ px: 2, py: 1.5 }}>
-                          {/* Módulos */}
-                          {optModulos.length > 0 && (
-                            <Box sx={{ mb: 1.5 }}>
-                              <Typography variant="caption" sx={{ color: '#999', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.65rem', letterSpacing: '0.05em' }}>
-                                Módulos incluidos
-                              </Typography>
-                              <Typography variant="body2" sx={{ mt: 0.3, fontSize: '0.8rem', color: '#444', lineHeight: 1.4 }}>
-                                {optModulos.map(m => m.nombre).join('  ·  ')}
-                              </Typography>
-                            </Box>
-                          )}
-
-                          {/* Descuento */}
-                          {opt.descuento && opt.descuento.porcentaje > 0 && (
-                            <Typography variant="caption" sx={{ color: '#2E7D32', fontWeight: 600, display: 'block', mb: 1 }}>
-                              Descuento: {opt.descuento.nombre} (-{opt.descuento.porcentaje}%)
-                            </Typography>
-                          )}
-
-                          {/* Formas de pago table */}
-                          {optMetodos.length > 0 && (
-                            <Box sx={{ mb: 1 }}>
-                              <Typography variant="caption" sx={{ color: '#999', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.65rem', letterSpacing: '0.05em', mb: 0.5, display: 'block' }}>
-                                Formas de inversión
-                              </Typography>
-                              <Table size="small" sx={{ '& td, & th': { py: 0.4, px: 1, border: 'none' } }}>
-                                <TableHead>
-                                  <TableRow sx={{ borderBottom: '1px solid #eee' }}>
-                                    <TableCell sx={{ fontWeight: 700, fontSize: '0.7rem', color: '#999' }}>Forma de Pago</TableCell>
-                                    <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.7rem', color: '#999' }}>Total</TableCell>
-                                    <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.7rem', color: '#999' }}>Cuota</TableCell>
-                                    <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.7rem', color: '#999' }}>%</TableCell>
-                                  </TableRow>
-                                </TableHead>
-                                <TableBody>
-                                  {optMetodos.map((mp, mi) => {
-                                    const mpTotal = mp.total || opt.total || 0;
-                                    const pct = mp.porcentaje || 0;
-                                    const cuotasMatch = mp.nombre.match(/(\d+)\s*cuota/i);
-                                    const numCuotas = cuotasMatch ? parseInt(cuotasMatch[1]) : 0;
-                                    const valorCuota = numCuotas > 0 ? mpTotal / numCuotas : 0;
-                                    return (
-                                      <TableRow key={mi} sx={{ '&:not(:last-child)': { borderBottom: '1px solid #f5f5f5' } }}>
-                                        <TableCell sx={{ fontSize: '0.8rem', fontWeight: 500 }}>{mp.nombre}</TableCell>
-                                        <TableCell align="right">
-                                          <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.82rem', color: '#0066CC' }}>
-                                            {formatARS(mpTotal, cDolar)}
-                                          </Typography>
-                                        </TableCell>
-                                        <TableCell align="right">
-                                          {numCuotas > 0 ? (
-                                            <Typography variant="body2" sx={{ fontSize: '0.78rem', color: '#555' }}>
-                                              {numCuotas}x {formatARS(valorCuota, cDolar)}
-                                            </Typography>
-                                          ) : (
-                                            <Typography variant="body2" sx={{ fontSize: '0.78rem', color: '#ccc' }}>—</Typography>
-                                          )}
-                                        </TableCell>
-                                        <TableCell align="right">
-                                          {pct !== 0 ? (
-                                            <Chip label={`${pct > 0 ? '+' : ''}${pct}%`} size="small"
-                                              sx={{ height: 20, fontSize: '0.65rem', fontWeight: 700,
-                                                bgcolor: pct < 0 ? '#e8f5e9' : '#fff3e0',
-                                                color: pct < 0 ? '#2E7D32' : '#E65100' }} />
-                                          ) : (
-                                            <Typography variant="body2" sx={{ fontSize: '0.78rem', color: '#ccc' }}>—</Typography>
-                                          )}
-                                        </TableCell>
-                                      </TableRow>
-                                    );
-                                  })}
-                                </TableBody>
-                              </Table>
-                            </Box>
-                          )}
-
-                          {/* Option total when no payment methods */}
-                          {optMetodos.length === 0 && (
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', pt: 1, borderTop: '1px solid #eee' }}>
-                              <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>Total</Typography>
-                              <Box sx={{ textAlign: 'right' }}>
-                                <Typography variant="body1" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(opt.total, cDolar)}</Typography>
-                              </Box>
-                            </Box>
-                          )}
-                        </Box>
-                      </Paper>
-                    );
-                  })}
-
-                  {/* Notes */}
-                  {d.cliente?.notas && (
-                    <Box sx={{ mt: 1, p: 1.5, bgcolor: '#fffde7', borderRadius: 1, border: '1px solid #fff9c4' }}>
-                      <Typography variant="caption" sx={{ color: '#999', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.65rem' }}>Notas</Typography>
-                      <Typography variant="body2" sx={{ mt: 0.3, fontSize: '0.82rem' }}>{d.cliente.notas}</Typography>
-                    </Box>
-                  )}
-
-                  {/* Footer meta */}
-                  <Box sx={{ mt: 1.5, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-                    {d.cotizacionDolar && (
-                      <Typography variant="caption" sx={{ color: '#bbb' }}>Cotización: ${d.cotizacionDolar} ARS/USD</Typography>
-                    )}
+              {/* Cliente strip */}
+              <Box sx={{ px: 3, py: 1.5, bgcolor: '#f8f9fa', borderBottom: '1px solid #eee', display: 'flex', flexWrap: 'wrap', gap: 3 }}>
+                {d.cliente?.nombre && (
+                  <Box>
+                    <Typography variant="caption" sx={{ color: '#999', fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Cliente</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>{d.cliente.nombre}</Typography>
                   </Box>
-                </Box>
+                )}
+                {d.cliente?.empresa && (
+                  <Box>
+                    <Typography variant="caption" sx={{ color: '#999', fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Empresa</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>{d.cliente.empresa}</Typography>
+                  </Box>
+                )}
+                {d.cliente?.telefono && (
+                  <Box>
+                    <Typography variant="caption" sx={{ color: '#999', fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Teléfono</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>{d.cliente.telefono}</Typography>
+                  </Box>
+                )}
+                {d.cliente?.email && (
+                  <Box>
+                    <Typography variant="caption" sx={{ color: '#999', fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Email</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>{d.cliente.email}</Typography>
+                  </Box>
+                )}
+              </Box>
+
+              {/* Tabs per cotización */}
+              {opciones.length > 1 && (
+                <Tabs value={safeTab} onChange={(_, v) => setDetalleTab(v)} variant="scrollable" scrollButtons="auto"
+                  sx={{ px: 2, borderBottom: '1px solid #eee', '& .MuiTab-root': { textTransform: 'none', fontWeight: 600, fontSize: '0.82rem', minHeight: 42 } }}>
+                  {opciones.map((opt, idx) => (
+                    <Tab key={idx} label={`${opt.plan?.nombre || 'Plan'} — ${opt.periodoLabel || PERIODO_LABEL[opt.periodo] || 'Mensual'}`} />
+                  ))}
+                </Tabs>
+              )}
+
+              <DialogContent sx={{ p: 0 }}>
+                {currentOpt && (
+                  <Box sx={{ px: 3, py: 2 }}>
+                    {/* Plan header */}
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                      <Box>
+                        <Typography variant="h6" sx={{ fontWeight: 700, color: '#0066CC', fontSize: '1rem' }}>
+                          {currentOpt.plan?.nombre}
+                        </Typography>
+                        <Chip label={pLabel} size="small" variant="outlined" sx={{ mt: 0.3 }} />
+                      </Box>
+                      <Box sx={{ textAlign: 'right' }}>
+                        <Typography variant="h5" sx={{ fontWeight: 800, color: '#0066CC' }}>{formatARS(currentOpt.total, cDolar)}</Typography>
+                        <Typography variant="caption" sx={{ color: '#999' }}>{fmtUSD(currentOpt.total)}</Typography>
+                      </Box>
+                    </Box>
+
+                    {/* Descuento */}
+                    {currentOpt.descuento && currentOpt.descuento.porcentaje > 0 && (
+                      <Alert severity="success" sx={{ mb: 1.5, py: 0, '& .MuiAlert-message': { fontSize: '0.8rem' } }}>
+                        Descuento: {currentOpt.descuento.nombre} (-{currentOpt.descuento.porcentaje}%)
+                      </Alert>
+                    )}
+
+                    {/* Módulos table with ARS + USD */}
+                    {optModulos.length > 0 && (
+                      <Box sx={{ mb: 2 }}>
+                        <Typography variant="caption" sx={{ color: '#999', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.7rem', letterSpacing: '0.05em', mb: 0.5, display: 'block' }}>
+                          Módulos incluidos
+                        </Typography>
+                        <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 1 }}>
+                          <Table size="small" sx={{ '& td, & th': { py: 0.6, px: 1.5 } }}>
+                            <TableHead>
+                              <TableRow sx={{ bgcolor: '#fafafa' }}>
+                                <TableCell sx={{ fontWeight: 700, fontSize: '0.75rem' }}>Módulo</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.75rem' }}>Precio (ARS)</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.75rem' }}>Precio (USD)</TableCell>
+                              </TableRow>
+                            </TableHead>
+                            <TableBody>
+                              {optModulos.map((m, mi) => (
+                                <TableRow key={mi} sx={{ '&:nth-of-type(even)': { bgcolor: '#fafafa' } }}>
+                                  <TableCell sx={{ fontSize: '0.82rem', fontWeight: 500 }}>{m.nombre}</TableCell>
+                                  <TableCell align="right">
+                                    <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem', color: '#0066CC' }}>
+                                      {formatARS(m.precio, cDolar)}
+                                    </Typography>
+                                  </TableCell>
+                                  <TableCell align="right">
+                                    <Typography variant="body2" sx={{ fontSize: '0.78rem', color: '#888' }}>
+                                      {fmtUSD(m.precio)}
+                                    </Typography>
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                              <TableRow sx={{ bgcolor: '#f0f4ff' }}>
+                                <TableCell sx={{ fontWeight: 700, fontSize: '0.82rem', borderTop: '2px solid #ddd' }}>Subtotal</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.85rem', color: '#0066CC', borderTop: '2px solid #ddd' }}>
+                                  {formatARS(optModulos.reduce((acc, m) => acc + (m.precio || 0), 0), cDolar)}
+                                </TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.78rem', color: '#888', borderTop: '2px solid #ddd' }}>
+                                  {fmtUSD(optModulos.reduce((acc, m) => acc + (m.precio || 0), 0))}
+                                </TableCell>
+                              </TableRow>
+                            </TableBody>
+                          </Table>
+                        </TableContainer>
+                      </Box>
+                    )}
+
+                    {/* Formas de pago table */}
+                    {optMetodos.length > 0 && (
+                      <Box sx={{ mb: 2 }}>
+                        <Typography variant="caption" sx={{ color: '#999', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.7rem', letterSpacing: '0.05em', mb: 0.5, display: 'block' }}>
+                          Formas de inversión
+                        </Typography>
+                        <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 1 }}>
+                          <Table size="small" sx={{ '& td, & th': { py: 0.6, px: 1.5 } }}>
+                            <TableHead>
+                              <TableRow sx={{ bgcolor: '#fafafa' }}>
+                                <TableCell sx={{ fontWeight: 700, fontSize: '0.75rem' }}>Forma de Pago</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.75rem' }}>Total (ARS)</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.75rem' }}>Total (USD)</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.75rem' }}>Cuota</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.75rem' }}>Recargo / Descuento</TableCell>
+                              </TableRow>
+                            </TableHead>
+                            <TableBody>
+                              {optMetodos.map((mp, mi) => {
+                                const mpTotal = mp.total || currentOpt.total || 0;
+                                const pct = mp.porcentaje || 0;
+                                const cuotasMatch = mp.nombre.match(/(\d+)\s*cuota/i);
+                                const numCuotas = cuotasMatch ? parseInt(cuotasMatch[1]) : 0;
+                                const valorCuota = numCuotas > 0 ? mpTotal / numCuotas : 0;
+                                return (
+                                  <TableRow key={mi} sx={{ '&:nth-of-type(even)': { bgcolor: '#fafafa' } }}>
+                                    <TableCell sx={{ fontSize: '0.82rem', fontWeight: 500 }}>{mp.nombre}</TableCell>
+                                    <TableCell align="right">
+                                      <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.82rem', color: '#0066CC' }}>
+                                        {formatARS(mpTotal, cDolar)}
+                                      </Typography>
+                                    </TableCell>
+                                    <TableCell align="right">
+                                      <Typography variant="body2" sx={{ fontSize: '0.78rem', color: '#888' }}>
+                                        {fmtUSD(mpTotal)}
+                                      </Typography>
+                                    </TableCell>
+                                    <TableCell align="right">
+                                      {numCuotas > 0 ? (
+                                        <Typography variant="body2" sx={{ fontSize: '0.78rem', color: '#555' }}>
+                                          {numCuotas}x {formatARS(valorCuota, cDolar)}
+                                        </Typography>
+                                      ) : (
+                                        <Typography variant="body2" sx={{ fontSize: '0.78rem', color: '#ccc' }}>—</Typography>
+                                      )}
+                                    </TableCell>
+                                    <TableCell align="right">
+                                      {pct !== 0 ? (
+                                        <Chip label={`${pct > 0 ? '+' : ''}${pct}%`} size="small"
+                                          sx={{ height: 20, fontSize: '0.65rem', fontWeight: 700,
+                                            bgcolor: pct < 0 ? '#e8f5e9' : '#fff3e0',
+                                            color: pct < 0 ? '#2E7D32' : '#E65100' }} />
+                                      ) : (
+                                        <Typography variant="body2" sx={{ fontSize: '0.78rem', color: '#ccc' }}>—</Typography>
+                                      )}
+                                    </TableCell>
+                                  </TableRow>
+                                );
+                              })}
+                            </TableBody>
+                          </Table>
+                        </TableContainer>
+                      </Box>
+                    )}
+
+                    {/* Option total when no payment methods */}
+                    {optMetodos.length === 0 && (
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', pt: 1, borderTop: '1px solid #eee' }}>
+                        <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>Total</Typography>
+                        <Box sx={{ textAlign: 'right' }}>
+                          <Typography variant="body1" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(currentOpt.total, cDolar)}</Typography>
+                          <Typography variant="caption" sx={{ color: '#999' }}>{fmtUSD(currentOpt.total)}</Typography>
+                        </Box>
+                      </Box>
+                    )}
+
+                    {/* Notes */}
+                    {d.cliente?.notas && (
+                      <Box sx={{ mt: 1, p: 1.5, bgcolor: '#fffde7', borderRadius: 1, border: '1px solid #fff9c4' }}>
+                        <Typography variant="caption" sx={{ color: '#999', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.65rem' }}>Notas</Typography>
+                        <Typography variant="body2" sx={{ mt: 0.3, fontSize: '0.82rem' }}>{d.cliente.notas}</Typography>
+                      </Box>
+                    )}
+
+                    {/* Footer meta */}
+                    <Box sx={{ mt: 1.5, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+                      {d.cotizacionDolar && (
+                        <Typography variant="caption" sx={{ color: '#bbb' }}>Cotización: ${d.cotizacionDolar} ARS/USD</Typography>
+                      )}
+                    </Box>
+                  </Box>
+                )}
               </DialogContent>
 
               <DialogActions sx={{ px: 3, py: 1.5, borderTop: '1px solid #eee' }}>
-                <Button onClick={() => setDialogDetalle(null)} variant="outlined" size="small" sx={{ ml: 'auto', textTransform: 'none' }}>Cerrar</Button>
+                <Button onClick={() => { setDialogDetalle(null); setDetalleTab(0); }} variant="outlined" size="small" sx={{ ml: 'auto', textTransform: 'none' }}>Cerrar</Button>
               </DialogActions>
             </>
           );

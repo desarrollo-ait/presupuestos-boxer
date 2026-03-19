@@ -287,12 +287,12 @@ const buildDocForPlanGroup = (planNombre, groupCots, { cliente, numero, cotizaci
   doc.text(fecha, rightX, y + 4, { align: 'right' });
   y += 9;
 
-  // ===== PLAN NAME (visible subtitle so client knows which plan) =====
+  // ===== PLAN NAME (same size as title) =====
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
+  doc.setFontSize(16);
   doc.setTextColor(...ACCENT);
-  doc.text(planNombre.toUpperCase(), margin, y + 5);
-  y += 10;
+  doc.text(planNombre, margin, y + 5);
+  y += 12;
 
   // ===== PARA (client info, inline) =====
   if (cliente && (cliente.nombre || cliente.empresa)) {
