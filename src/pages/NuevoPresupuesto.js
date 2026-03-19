@@ -209,6 +209,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
       allModulos,
       metodosPago: getSelectedMetodosPagoPlan(plan),
       descuento: ps.descuentoId ? config.descuentos.find(d => d.id === ps.descuentoId) : null,
+      descuentoPlazoPct: calc.descuentoPlazoPct || 0,
       subtotal: calc.subtotal,
       total: calc.total
     };
@@ -322,8 +323,10 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                   const info = mp.periodos[p.key];
                   if (!info?.disponible) return <TableCell key={p.key} align="center" sx={{ color: '#ddd', fontSize: '0.68rem' }}>—</TableCell>;
                   const sub = getSubtotalForPlan(plan, p.key);
+                  const plazoPct = (config.descuentosPlazo || {})[p.key] || 0;
+                  const base = sub - sub * (plazoPct / 100);
                   const pct = info.porcentaje || 0;
-                  let finalVal = sub + sub * (pct / 100);
+                  let finalVal = base + base * (pct / 100);
                   if (ps.descuentoId) {
                     const desc = config.descuentos.find(d => d.id === ps.descuentoId);
                     if (desc) finalVal -= finalVal * (desc.porcentaje / 100);
