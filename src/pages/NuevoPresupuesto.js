@@ -195,12 +195,18 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     const ps = planStates[plan.id];
     if (!ps) return;
     const calc = getCalculosForPlan(plan);
+    const mods = getModulosForPlan(plan, ps.proveedorTierIdx);
+    const allModulos = mods.filter(m => m.habilitadoVenta).map(m => ({
+      nombre: m.nombre, precio: m[periodo] || 0, ponderacionSimulada: m.ponderacionSimulada || 0,
+      incluido: !!ps.modulos[mods.indexOf(m)]
+    }));
     const variante = {
       id: Date.now(),
       plan: { id: plan.id, nombre: plan.nombre, precioLista: plan.precioLista },
       periodo,
       periodoLabel: PERIODOS.find(p => p.key === periodo)?.label || periodo,
       modulos: getModulosDetallePlan(plan),
+      allModulos,
       metodosPago: getSelectedMetodosPagoPlan(plan),
       descuento: ps.descuentoId ? config.descuentos.find(d => d.id === ps.descuentoId) : null,
       subtotal: calc.subtotal,

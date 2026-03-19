@@ -121,8 +121,10 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
   const periodoLabel = periodos[cot.periodo] || cot.periodo || '';
   const planNombre = cot.plan?.nombre || 'Plan';
   const modulos = cot.modulos || [];
+  const allModulos = cot.allModulos || null;
   const metodos = cot.metodosPago || [];
   const total = cot.total || 0;
+  const totalConIVA = total * 1.21;
   const descuento = cot.descuento || null;
 
   y = checkPage(doc, y, 80);
@@ -137,20 +139,49 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
   doc.text(`${planNombre}  \u2014  ${periodoLabel}`, rightX - 4, y + 5.5, { align: 'right' });
   y += 13;
 
-  // --- Módulos incluidos ---
-  if (modulos.length > 0) {
+  // --- Módulos: multi-column layout showing included (bold) and not-included (gray strikethrough) ---
+  const displayModules = allModulos || modulos.map(m => ({ ...m, incluido: true }));
+  if (displayModules.length > 0) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(...GRAY);
-    doc.text('M\u00d3DULOS INCLUIDOS', margin, y);
-    y += 4;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(...BLUE);
-    const modText = modulos.map(m => m.nombre).join('  \u00b7  ');
-    const modLines = doc.splitTextToSize(modText, contentW);
-    doc.text(modLines, margin, y);
-    y += modLines.length * 3.5 + 3;
+    doc.text('M\u00d3DULOS', margin, y);
+    y += 5;
+
+    const cols = 3;
+    const colW = contentW / cols;
+    const lineH = 4.2;
+    const rows = Math.ceil(displayModules.length / cols);
+    const startY = y;
+
+    displayModules.forEach((mod, mi) => {
+      const col = Math.floor(mi / rows);
+      const row = mi % rows;
+      const xPos = margin + col * colW;
+      const yPos = startY + row * lineH;
+
+      if (yPos > doc.internal.pageSize.getHeight() - 30) return; // safety
+
+      const isIncluded = mod.incluido !== undefined ? mod.incluido : true;
+      if (isIncluded) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.setTextColor(...BLUE);
+        doc.text('\u2713 ' + mod.nombre, xPos, yPos);
+      } else {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(180, 180, 180);
+        doc.text('\u2717 ' + mod.nombre, xPos, yPos);
+        // strikethrough line
+        const textW = doc.getTextWidth('\u2717 ' + mod.nombre);
+        doc.setDrawColor(180, 180, 180);
+        doc.setLineWidth(0.25);
+        doc.line(xPos, yPos - 1, xPos + textW, yPos - 1);
+      }
+    });
+
+    y = startY + rows * lineH + 3;
   }
 
   // --- Descuento ---
@@ -162,12 +193,12 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
     y += 5;
   }
 
-  // --- Formas de pago table ---
+  // --- Formas de pago table (with IVA) ---
   if (metodos.length > 0) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(...GRAY);
-    doc.text('FORMAS DE INVERSI\u00d3N', margin, y);
+    doc.text('FORMAS DE INVERSI\u00d3N (IVA incluido)', margin, y);
     y += 5;
 
     // Table header
@@ -177,7 +208,7 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
     doc.setFontSize(7);
     doc.setTextColor(...GRAY);
     doc.text('Forma de Pago', margin, y + 3);
-    doc.text('Total', margin + contentW * 0.48, y + 3);
+    doc.text('Total + IVA', margin + contentW * 0.48, y + 3);
     doc.text('Cuota', margin + contentW * 0.70, y + 3);
     doc.text('Recargo / Descuento', rightX, y + 3, { align: 'right' });
     y += 5;
@@ -186,11 +217,12 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
 
     metodos.forEach((mp) => {
       y = checkPage(doc, y, 15);
-      const totalConPago = mp.total || total;
+      const totalBase = mp.total || total;
+      const totalMP = totalBase * 1.21;
       const pct = mp.porcentaje || 0;
       const cuotasMatch = mp.nombre.match(/(\d+)\s*cuota/i);
       const numCuotas = cuotasMatch ? parseInt(cuotasMatch[1]) : 0;
-      const valorCuota = numCuotas > 0 ? totalConPago / numCuotas : 0;
+      const valorCuota = numCuotas > 0 ? totalMP / numCuotas : 0;
 
       // Row
       doc.setFont('helvetica', 'normal');
@@ -198,10 +230,10 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
       doc.setTextColor(...BLUE);
       doc.text(mp.nombre, margin, y + 3);
 
-      // Total ARS
+      // Total ARS con IVA
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8.5);
-      doc.text(fmtARS(totalConPago, cotiz), margin + contentW * 0.48, y + 3);
+      doc.text(fmtARS(totalMP, cotiz), margin + contentW * 0.48, y + 3);
 
       // Cuota
       doc.setFont('helvetica', 'normal');
@@ -230,11 +262,11 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
       y += 2;
     });
   } else {
-    // No payment methods — just show total
+    // No payment methods — just show total with IVA
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
     doc.setTextColor(...ACCENT);
-    doc.text(`Total: ${fmtARS(total, cotiz)}`, margin, y);
+    doc.text(`Total + IVA: ${fmtARS(totalConIVA, cotiz)}`, margin, y);
     y += 7;
   }
 
@@ -411,6 +443,7 @@ export const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPa
         plan: cot.plan,
         periodo: cot.periodo,
         modulos: cot.modulos || [],
+        allModulos: cot.allModulos || null,
         metodosPago: cot.metodosPago || [],
         total: cot.total || 0,
         descuento: cot.descuento || null
