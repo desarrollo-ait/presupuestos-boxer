@@ -25,7 +25,7 @@ import EmailIcon from '@mui/icons-material/Email';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { useAuth } from '../contexts/AuthContext';
-import { getConfig, savePresupuesto, formatARS, saveCotizacion } from '../services/storage';
+import { getConfig, savePresupuesto, formatARS, formatUSD, saveCotizacion } from '../services/storage';
 import { generarPDF } from '../services/pdfGenerator';
 
 const PERIODOS = [
@@ -519,7 +519,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                             </Box>
                           </Box>
                           <Box sx={{ textAlign: 'right' }}>
-                            <Typography variant="body2" sx={{ fontWeight: 700, color: plan.color, fontSize: '0.82rem' }}>{formatARS(totalConPago, cotizacion)}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 700, color: plan.color, fontSize: '0.82rem' }}>{/stripe/i.test(mp.nombre) ? formatUSD(totalConPago) : formatARS(totalConPago, cotizacion) + ' + IVA'}</Typography>
                           </Box>
                         </Box>
                       </Paper>
@@ -675,7 +675,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                             {mp.nombre} {mp.porcentaje !== 0 && <span style={{ color: mp.porcentaje < 0 ? '#2E7D32' : '#E65100' }}>({mp.porcentaje > 0 ? '+' : ''}{mp.porcentaje}%)</span>}
                           </Typography>
                           <Box sx={{ textAlign: 'right' }}>
-                            <Typography variant="body2" sx={{ fontWeight: 600, color: '#0066CC' }}>{formatARS(mp.total, cotizacion)}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 600, color: '#0066CC' }}>{/stripe/i.test(mp.nombre) ? formatUSD(mp.total) : formatARS(mp.total, cotizacion) + ' + IVA'}</Typography>
                           </Box>
                         </Box>
                       ))}

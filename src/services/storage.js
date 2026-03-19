@@ -636,6 +636,14 @@ export const formatCurrency = (amount) => {
   }).format(amount || 0);
 };
 
+// formatUSD: USD display — takes USD amount directly
+export const formatUSD = (amountUSD) => {
+  return 'USD ' + new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0
+  }).format(amountUSD || 0);
+};
+
 // formatARS: ARS display (primary) — takes USD amount and cotizacion
 export const formatARS = (amountUSD, cotizacion) => {
   const ars = (amountUSD || 0) * (cotizacion || 1);
