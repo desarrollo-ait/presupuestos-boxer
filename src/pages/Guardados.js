@@ -230,7 +230,14 @@ const Guardados = ({ onMenuToggle }) => {
                       <Typography variant="body1" sx={{ fontWeight: 600 }}>{p.cliente?.nombre || 'Sin cliente'}</Typography>
                       {p.cliente?.empresa && <Typography variant="caption" color="text.secondary">{p.cliente.empresa}</Typography>}
                     </Box>
-                    <Chip label={p.plan?.nombre} size="small" sx={{ bgcolor: '#E3F2FD', color: '#0066CC', fontWeight: 500 }} />
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.3 }}>
+                      {(p.cotizaciones && p.cotizaciones.length > 0
+                        ? [...new Set(p.cotizaciones.map(c => c.plan?.nombre).filter(Boolean))]
+                        : [p.plan?.nombre].filter(Boolean)
+                      ).map(name => (
+                        <Chip key={name} label={name} size="small" sx={{ bgcolor: '#E3F2FD', color: '#0066CC', fontWeight: 500 }} />
+                      ))}
+                    </Box>
                   </Box>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="caption" color="text.secondary">{PERIODO_LABEL[p.plan?.periodo] || 'Mensual'}</Typography>
@@ -274,7 +281,14 @@ const Guardados = ({ onMenuToggle }) => {
                       {p.cliente?.empresa && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{p.cliente.empresa}</Typography>}
                       {p.cliente?.telefono && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{p.cliente.telefono}</Typography>}
                     </TableCell>
-                    <TableCell><Chip label={p.plan?.nombre} size="small" sx={{ bgcolor: '#E3F2FD', color: '#0066CC', fontWeight: 500 }} /></TableCell>
+                    <TableCell>
+                      {(p.cotizaciones && p.cotizaciones.length > 0
+                        ? [...new Set(p.cotizaciones.map(c => c.plan?.nombre).filter(Boolean))]
+                        : [p.plan?.nombre].filter(Boolean)
+                      ).map(name => (
+                        <Chip key={name} label={name} size="small" sx={{ bgcolor: '#E3F2FD', color: '#0066CC', fontWeight: 500, mr: 0.3 }} />
+                      ))}
+                    </TableCell>
                     <TableCell><Chip label={PERIODO_LABEL[p.plan?.periodo] || 'Mensual'} size="small" variant="outlined" /></TableCell>
                     <TableCell align="right">
                       <Typography variant="body2" sx={{ fontWeight: 700 }}>{formatARS(p.total, p.cotizacionDolar || cotizacion)}</Typography>

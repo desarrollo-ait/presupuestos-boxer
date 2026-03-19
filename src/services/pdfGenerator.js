@@ -285,6 +285,13 @@ const buildDocForPlanGroup = (planNombre, groupCots, { cliente, numero, cotizaci
   doc.setTextColor(...GRAY);
   if (numero) doc.text(`#${numero}`, rightX, y - 1, { align: 'right' });
   doc.text(fecha, rightX, y + 4, { align: 'right' });
+  y += 9;
+
+  // ===== PLAN NAME (visible subtitle so client knows which plan) =====
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.setTextColor(...ACCENT);
+  doc.text(planNombre.toUpperCase(), margin, y + 5);
   y += 10;
 
   // ===== PARA (client info, inline) =====
@@ -442,16 +449,21 @@ export const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPa
   return results;
 };
 
-// Descargar PDF(s) — one per plan group, with delay to avoid browser blocking
+// Descargar PDF(s) — one per plan group, triggered via anchor click
 export const generarPDF = async (data) => {
   const results = await buildPDF(data);
-  for (let i = 0; i < results.length; i++) {
-    if (i > 0) {
-      // Browsers block simultaneous programmatic downloads — wait between each
-      await new Promise(resolve => setTimeout(resolve, 1200));
-    }
-    results[i].doc.save(results[i].fileName);
-  }
+  results.forEach(({ doc, fileName }) => {
+    const blob = doc.output('blob');
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  });
 };
 
 // Obtener blob(s) del PDF para compartir via WhatsApp / Email
