@@ -1,6 +1,7 @@
 /**
  * Generador de PDF para presupuestos — Diseño moderno minimalista
  * Left-aligned layout, each cotización as a separate detailed section
+ * One PDF per plan, description shown once per PDF
  */
 
 import jsPDF from 'jspdf';
@@ -113,7 +114,7 @@ const checkPage = (doc, y, needed = 50) => {
   return y;
 };
 
-// ===== Render one cotización section =====
+// ===== Render one cotización section (sin descripción del plan) =====
 const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) => {
   const rightX = pageWidth - margin;
   const periodos = { mensual: 'Mensual', trimestral: 'Trimestral', semestral: 'Semestral', anual: 'Anual' };
@@ -135,14 +136,6 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
   doc.text(`OPCI\u00d3N ${idx + 1}`, margin + 4, y + 5.5);
   doc.text(`${planNombre}  \u2014  ${periodoLabel}`, rightX - 4, y + 5.5, { align: 'right' });
   y += 13;
-
-  // --- Plan description ---
-  const planKey = planNombre.toLowerCase().replace(/plan\s*/i, '').trim();
-  const descBlocks = PLAN_DESCRIPTIONS[planKey];
-  if (descBlocks) {
-    y = renderDescriptionBlocks(doc, descBlocks, margin, contentW, y);
-    y += 2;
-  }
 
   // --- Módulos incluidos ---
   if (modulos.length > 0) {
@@ -186,7 +179,7 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
     doc.text('Forma de Pago', margin, y + 3);
     doc.text('Total', margin + contentW * 0.48, y + 3);
     doc.text('Cuota', margin + contentW * 0.70, y + 3);
-    doc.text('Recargo', rightX, y + 3, { align: 'right' });
+    doc.text('Recargo / Descuento', rightX, y + 3, { align: 'right' });
     y += 5;
     drawLine(doc, margin, y, rightX, LIGHT);
     y += 2;
@@ -249,8 +242,8 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
   return y;
 };
 
-// ===== Main build =====
-const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, metodosPago, cliente, calculos, empresa, numero, cotizacionDolar, cotizaciones }) => {
+// ===== Build one PDF document for a single plan group =====
+const buildDocForPlanGroup = (planNombre, groupCots, { cliente, numero, cotizacionDolar }, headerData) => {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -260,11 +253,9 @@ const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, met
   const cotiz = cotizacionDolar || 1200;
   const fecha = new Date().toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const fechaVencimiento = new Date(Date.now() + 30 * 86400000).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  const allMetodosPago = metodosPago && metodosPago.length > 0 ? metodosPago : (metodoPago ? [metodoPago] : []);
   let y = 0;
 
   // ===== HEADER IMAGE =====
-  const headerData = await loadHeaderImage();
   if (headerData) {
     const imgW = pageWidth;
     const imgH = pageWidth * (200 / 1024);
@@ -319,36 +310,18 @@ const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, met
   drawLine(doc, margin, y, rightX);
   y += 6;
 
-  // ===== BUILD COTIZACIONES ARRAY =====
-  // The main selection is always the first cotización, additional ones follow
-  const allCotizaciones = [];
-
-  // If cotizaciones exist, use them as the options (they already include everything)
-  // Otherwise, use the main plan as the single option
-  if (cotizaciones && cotizaciones.length > 0) {
-    cotizaciones.forEach(cot => {
-      allCotizaciones.push({
-        plan: cot.plan,
-        periodo: cot.periodo,
-        modulos: cot.modulos || [],
-        metodosPago: cot.metodosPago || [],
-        total: cot.total || 0,
-        descuento: cot.descuento || null
-      });
-    });
-  } else if (plan) {
-    allCotizaciones.push({
-      plan: { nombre: plan.nombre },
-      periodo,
-      modulos: adicionales || [],
-      metodosPago: allMetodosPago,
-      total: calculos?.total || 0,
-      descuento: descuento || null
-    });
+  // ===== PLAN DESCRIPTION (una sola vez por PDF) =====
+  const planKey = planNombre.toLowerCase().replace(/plan\s*/i, '').trim();
+  const descBlocks = PLAN_DESCRIPTIONS[planKey];
+  if (descBlocks) {
+    y = renderDescriptionBlocks(doc, descBlocks, margin, contentW, y);
+    y += 4;
+    drawLine(doc, margin, y, rightX);
+    y += 6;
   }
 
   // ===== RENDER EACH COTIZACIÓN =====
-  allCotizaciones.forEach((cot, idx) => {
+  groupCots.forEach((cot, idx) => {
     y = renderCotizacion(doc, cot, idx, margin, contentW, pageWidth, cotiz, y);
   });
 
@@ -410,7 +383,6 @@ const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, met
     doc.text(`${fecha}  \u00b7  P\u00e1g ${i}/${totalPages}`, rightX, pageHeight - 10, { align: 'right' });
   }
 
-  const planNombre = plan?.nombre || allCotizaciones[0]?.plan?.nombre || 'Plan';
   const fileName = numero
     ? `Presupuesto_${numero}_${planNombre}.pdf`
     : `Presupuesto_${planNombre}_${fecha.replace(/\//g, '-')}.pdf`;
@@ -418,15 +390,66 @@ const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, met
   return { doc, fileName };
 };
 
-// Descargar PDF
-export const generarPDF = async (data) => {
-  const { doc, fileName } = await buildPDF(data);
-  doc.save(fileName);
+// ===== Main build: agrupa cotizaciones por plan y genera un PDF por grupo =====
+const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, metodosPago, cliente, calculos, empresa, numero, cotizacionDolar, cotizaciones }) => {
+  const allMetodosPago = metodosPago && metodosPago.length > 0 ? metodosPago : (metodoPago ? [metodoPago] : []);
+
+  // Build flat list of all cotizaciones
+  const allCotizaciones = [];
+  if (cotizaciones && cotizaciones.length > 0) {
+    cotizaciones.forEach(cot => {
+      allCotizaciones.push({
+        plan: cot.plan,
+        periodo: cot.periodo,
+        modulos: cot.modulos || [],
+        metodosPago: cot.metodosPago || [],
+        total: cot.total || 0,
+        descuento: cot.descuento || null
+      });
+    });
+  } else if (plan) {
+    allCotizaciones.push({
+      plan: { nombre: plan.nombre },
+      periodo,
+      modulos: adicionales || [],
+      metodosPago: allMetodosPago,
+      total: calculos?.total || 0,
+      descuento: descuento || null
+    });
+  }
+
+  // Group cotizaciones by plan name (preserving order of first appearance)
+  const planOrder = [];
+  const planGroups = new Map();
+  allCotizaciones.forEach(cot => {
+    const planNombre = cot.plan?.nombre || 'Plan';
+    if (!planGroups.has(planNombre)) {
+      planGroups.set(planNombre, []);
+      planOrder.push(planNombre);
+    }
+    planGroups.get(planNombre).push(cot);
+  });
+
+  // Load header image once (shared across all PDFs)
+  const headerData = await loadHeaderImage();
+
+  // Build one PDF per plan group
+  const sharedData = { cliente, numero, cotizacionDolar };
+  const results = planOrder.map(planNombre =>
+    buildDocForPlanGroup(planNombre, planGroups.get(planNombre), sharedData, headerData)
+  );
+
+  return results;
 };
 
-// Obtener blob del PDF para compartir via WhatsApp / Email
+// Descargar PDF(s)
+export const generarPDF = async (data) => {
+  const results = await buildPDF(data);
+  results.forEach(({ doc, fileName }) => doc.save(fileName));
+};
+
+// Obtener blob(s) del PDF para compartir via WhatsApp / Email
 export const generarPDFBlob = async (data) => {
-  const { doc, fileName } = await buildPDF(data);
-  const blob = doc.output('blob');
-  return { blob, fileName };
+  const results = await buildPDF(data);
+  return results.map(({ doc, fileName }) => ({ blob: doc.output('blob'), fileName }));
 };
