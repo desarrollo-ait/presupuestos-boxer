@@ -138,8 +138,10 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
   // Helper: total for a specific payment method on a plan (uses already-discounted total)
   const calcularTotalParaMetodoPlan = (plan, mp) => {
     const calc = getCalculosForPlan(plan);
+    const isStripe = /stripe/i.test(mp.nombre);
+    const base = isStripe ? calc.subtotal : calc.total;
     const pct = mp.periodos[periodo]?.porcentaje || 0;
-    return calc.total + calc.total * (pct / 100);
+    return base + base * (pct / 100);
   };
 
   const descuentosActivos = useMemo(() => {
@@ -324,7 +326,8 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                   if (!info?.disponible) return <TableCell key={p.key} align="center" sx={{ color: '#ddd', fontSize: '0.68rem' }}>—</TableCell>;
                   const sub = getSubtotalForPlan(plan, p.key);
                   const plazoPct = (config.descuentosPlazo || {})[p.key] || 0;
-                  const base = sub - sub * (plazoPct / 100);
+                  const isStripeMP = /stripe/i.test(mp.nombre);
+                  const base = isStripeMP ? sub : sub - sub * (plazoPct / 100);
                   const pct = info.porcentaje || 0;
                   let finalVal = base + base * (pct / 100);
                   if (ps.descuentoId) {
