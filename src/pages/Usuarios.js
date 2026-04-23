@@ -16,6 +16,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import PersonIcon from '@mui/icons-material/Person';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import MenuIcon from '@mui/icons-material/Menu';
+import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
 import { useAuth } from '../contexts/AuthContext';
 
 const Usuarios = ({ onMenuToggle }) => {
@@ -26,7 +27,7 @@ const Usuarios = ({ onMenuToggle }) => {
   const [usuarios, setUsuarios] = useState([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editando, setEditando] = useState(null);
-  const [form, setForm] = useState({ username: '', password: '', nombre: '', role: 'vendedor' });
+  const [form, setForm] = useState({ username: '', password: '', nombre: '', role: 'vendedor', cotizacionDolar: '' });
   const [error, setError] = useState(null);
   const [guardado, setGuardado] = useState(false);
 
@@ -47,7 +48,7 @@ const Usuarios = ({ onMenuToggle }) => {
 
     let result;
     if (editando) {
-      const updates = { username: form.username, nombre: form.nombre, role: form.role };
+      const updates = { username: form.username, nombre: form.nombre, role: form.role, cotizacionDolar: form.cotizacionDolar ? parseFloat(form.cotizacionDolar) : null };
       if (form.password) updates.password = form.password;
       result = await updateUser(editando.id, updates);
     } else {
@@ -55,14 +56,15 @@ const Usuarios = ({ onMenuToggle }) => {
         username: form.username,
         password: form.password,
         nombre: form.nombre,
-        role: form.role
+        role: form.role,
+        cotizacionDolar: form.cotizacionDolar ? parseFloat(form.cotizacionDolar) : null
       });
     }
 
     if (result.success) {
       setDialogOpen(false);
       setEditando(null);
-      setForm({ username: '', password: '', nombre: '', role: 'vendedor' });
+      setForm({ username: '', password: '', nombre: '', role: 'vendedor', cotizacionDolar: '' });
       setGuardado(true);
       setTimeout(() => setGuardado(false), 3000);
       await cargarUsuarios();
@@ -77,7 +79,8 @@ const Usuarios = ({ onMenuToggle }) => {
       username: usuario.username,
       password: '',
       nombre: usuario.nombre,
-      role: usuario.role
+      role: usuario.role,
+      cotizacionDolar: usuario.cotizacionDolar || ''
     });
     setDialogOpen(true);
   };
@@ -140,15 +143,27 @@ const Usuarios = ({ onMenuToggle }) => {
                         <Typography variant="body2" color="text.secondary">@{u.username}</Typography>
                       </Box>
                     </Box>
-                    <Chip
-                      label={u.role === 'admin' ? 'Admin' : 'Vendedor'}
-                      size="small"
-                      sx={{
-                        bgcolor: u.role === 'admin' ? '#E3F2FD' : '#F5F5F5',
-                        color: u.role === 'admin' ? '#0066CC' : '#757575',
-                        fontWeight: 500
-                      }}
-                    />
+                    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 0.5 }}>
+                      <Chip
+                        label={u.role === 'admin' ? 'Admin' : 'Vendedor'}
+                        size="small"
+                        sx={{
+                          bgcolor: u.role === 'admin' ? '#E3F2FD' : '#F5F5F5',
+                          color: u.role === 'admin' ? '#0066CC' : '#757575',
+                          fontWeight: 500
+                        }}
+                      />
+                      <Chip
+                        icon={<AttachMoneyIcon sx={{ fontSize: 14 }} />}
+                        label={u.cotizacionDolar ? `$${u.cotizacionDolar}` : 'Sin dólar'}
+                        size="small"
+                        sx={{
+                          bgcolor: u.cotizacionDolar ? '#E8F5E9' : '#FFF3E0',
+                          color: u.cotizacionDolar ? '#2E7D32' : '#E65100',
+                          fontWeight: 500, fontSize: '0.75rem'
+                        }}
+                      />
+                    </Box>
                   </Box>
                 </CardContent>
                 <CardActions>
@@ -170,6 +185,7 @@ const Usuarios = ({ onMenuToggle }) => {
                   <TableCell sx={{ fontWeight: 600 }}>Nombre</TableCell>
                   <TableCell sx={{ fontWeight: 600 }}>Usuario</TableCell>
                   <TableCell sx={{ fontWeight: 600 }}>Rol</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }} align="center">Cotización Dólar</TableCell>
                   <TableCell sx={{ fontWeight: 600 }} align="center">Acciones</TableCell>
                 </TableRow>
               </TableHead>
@@ -194,6 +210,18 @@ const Usuarios = ({ onMenuToggle }) => {
                           bgcolor: u.role === 'admin' ? '#E3F2FD' : '#F5F5F5',
                           color: u.role === 'admin' ? '#0066CC' : '#757575',
                           fontWeight: 500
+                        }}
+                      />
+                    </TableCell>
+                    <TableCell align="center">
+                      <Chip
+                        icon={<AttachMoneyIcon sx={{ fontSize: 16 }} />}
+                        label={u.cotizacionDolar ? `$${u.cotizacionDolar}` : 'Sin asignar'}
+                        size="small"
+                        sx={{
+                          bgcolor: u.cotizacionDolar ? '#E8F5E9' : '#FFF3E0',
+                          color: u.cotizacionDolar ? '#2E7D32' : '#E65100',
+                          fontWeight: 600
                         }}
                       />
                     </TableCell>
@@ -231,6 +259,10 @@ const Usuarios = ({ onMenuToggle }) => {
                 <MenuItem value="vendedor">Vendedor</MenuItem>
               </Select>
             </FormControl>
+            <TextField fullWidth label="Cotización Dólar (ARS)" type="number" value={form.cotizacionDolar}
+              onChange={e => setForm({ ...form, cotizacionDolar: e.target.value })}
+              helperText="Valor del dólar que usará este vendedor. Dejar vacío para usar el valor global."
+              InputProps={{ startAdornment: <span style={{ marginRight: 8, color: '#757575' }}>$</span> }} />
           </Box>
         </DialogContent>
         <DialogActions>

@@ -48,7 +48,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
   const [config, setConfig] = useState(null);
   const [error, setError] = useState(null);
   const [guardado, setGuardado] = useState(false);
-  const [cotizacion, setCotizacion] = useState(1200);
+  const [cotizacion, setCotizacion] = useState(user?.cotizacionDolar || 1200);
 
   const [periodo, setPeriodo] = useState('mensual');
   const [clienteData, setClienteData] = useState({ nombre: '', empresa: '', email: '', telefono: '', notas: '' });
@@ -63,7 +63,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     const loadConfig = async () => {
       const cfg = await getConfig();
       setConfig(cfg);
-      setCotizacion(cfg.cotizacionDolar || 1200);
+      setCotizacion(user?.cotizacionDolar || cfg.cotizacionDolar || 1200);
     };
     loadConfig();
   }, []);
@@ -142,6 +142,23 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     const base = isStripe ? calc.subtotal : calc.total;
     const pct = mp.periodos[periodo]?.porcentaje || 0;
     return base + base * (pct / 100);
+  };
+
+  // Helper: extract number of cuotas from payment method name (e.g. "3 cuotas tarjeta" => 3)
+  const getCuotas = (nombre) => {
+    const match = nombre.match(/(\d+)\s*cuota/i);
+    return match ? parseInt(match[1]) : 0;
+  };
+
+  // Helper: get months divisor for contado-type periods
+  const getMesesPeriodo = (per) => {
+    const map = { trimestral: 3, semestral: 6, anual: 12 };
+    return map[per] || 0;
+  };
+
+  // Helper: check if method is "contado" type (not cuotas, not stripe)
+  const isContado = (nombre) => {
+    return /contado/i.test(nombre) && !/stripe/i.test(nombre);
   };
 
   const descuentosActivos = useMemo(() => {
@@ -343,6 +360,16 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                       {pct !== 0 && (
                         <Typography sx={{ fontSize: '0.55rem', color: pct < 0 ? '#2E7D32' : '#E65100', lineHeight: 1 }}>
                           {pct > 0 ? '+' : ''}{pct}%
+                        </Typography>
+                      )}
+                      {getCuotas(mp.nombre) > 0 && (
+                        <Typography sx={{ fontSize: '0.52rem', color: '#555', lineHeight: 1, mt: 0.2 }}>
+                          {getCuotas(mp.nombre)} cuotas de {isStripeMP ? formatUSD(finalVal / getCuotas(mp.nombre)) : formatARS(finalVal / getCuotas(mp.nombre), cotizacion)}
+                        </Typography>
+                      )}
+                      {isContado(mp.nombre) && getMesesPeriodo(p.key) > 0 && (
+                        <Typography sx={{ fontSize: '0.52rem', color: '#0066CC', lineHeight: 1, mt: 0.2, fontWeight: 600 }}>
+                          {formatARS(finalVal / getMesesPeriodo(p.key), cotizacion)}/mes
                         </Typography>
                       )}
                     </TableCell>
@@ -564,6 +591,16 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                           </Box>
                           <Box sx={{ textAlign: 'right' }}>
                             <Typography variant="body2" sx={{ fontWeight: 700, color: plan.color, fontSize: '0.82rem' }}>{/stripe/i.test(mp.nombre) ? formatUSD(totalConPago) : formatARS(totalConPago, cotizacion) + ' + IVA'}</Typography>
+                            {getCuotas(mp.nombre) > 0 && (
+                              <Typography variant="caption" sx={{ color: '#555', fontSize: '0.68rem', fontWeight: 500 }}>
+                                ({getCuotas(mp.nombre)} cuotas de {/stripe/i.test(mp.nombre) ? formatUSD(totalConPago / getCuotas(mp.nombre)) : formatARS(totalConPago / getCuotas(mp.nombre), cotizacion)})
+                              </Typography>
+                            )}
+                            {isContado(mp.nombre) && getMesesPeriodo(periodo) > 0 && (
+                              <Typography variant="caption" sx={{ color: '#0066CC', fontSize: '0.68rem', fontWeight: 600 }}>
+                                ({formatARS(totalConPago / getMesesPeriodo(periodo), cotizacion)}/mes)
+                              </Typography>
+                            )}
                           </Box>
                         </Box>
                       </Paper>
@@ -720,6 +757,16 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                           </Typography>
                           <Box sx={{ textAlign: 'right' }}>
                             <Typography variant="body2" sx={{ fontWeight: 600, color: '#0066CC' }}>{/stripe/i.test(mp.nombre) ? formatUSD(mp.total) : formatARS(mp.total, cotizacion) + ' + IVA'}</Typography>
+                            {getCuotas(mp.nombre) > 0 && (
+                              <Typography variant="caption" sx={{ color: '#555', fontSize: '0.7rem' }}>
+                                ({getCuotas(mp.nombre)} cuotas de {/stripe/i.test(mp.nombre) ? formatUSD(mp.total / getCuotas(mp.nombre)) : formatARS(mp.total / getCuotas(mp.nombre), cotizacion)})
+                              </Typography>
+                            )}
+                            {isContado(mp.nombre) && getMesesPeriodo(c.periodo) > 0 && (
+                              <Typography variant="caption" sx={{ color: '#0066CC', fontSize: '0.7rem', fontWeight: 600 }}>
+                                ({formatARS(mp.total / getMesesPeriodo(c.periodo), cotizacion)}/mes)
+                              </Typography>
+                            )}
                           </Box>
                         </Box>
                       ))}

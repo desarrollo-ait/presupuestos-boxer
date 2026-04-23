@@ -18,7 +18,7 @@ const DEFAULT_USERS = [
 ];
 
 // Admin hardcoded - siempre disponible sin importar Supabase
-const HARDCODED_ADMIN = { id: 0, username: 'admin', password: 'admin123', nombre: 'Administrador', role: 'admin' };
+const HARDCODED_ADMIN = { id: 0, username: 'admin', password: 'admin123', nombre: 'Administrador', role: 'admin', cotizacionDolar: null };
 
 const AuthContext = createContext(null);
 
@@ -82,14 +82,16 @@ export const AuthProvider = ({ children }) => {
             try {
               const { data } = await supabase
                 .from('usuarios')
-                .select('id, username, nombre, role, activo')
+                .select('id, username, nombre, role, activo, cotizacion_dolar')
                 .eq('id', storedAuth.user.id)
                 .eq('activo', true)
                 .maybeSingle();
               if (data) {
-                setUser(data);
+                const userData = { ...data, cotizacionDolar: data.cotizacion_dolar != null ? parseFloat(data.cotizacion_dolar) : null };
+                delete userData.cotizacion_dolar;
+                setUser(userData);
                 setIsAuthenticated(true);
-                saveAuth({ user: data });
+                saveAuth({ user: userData });
               } else {
                 clearAuth();
               }
@@ -103,7 +105,7 @@ export const AuthProvider = ({ children }) => {
           const users = getLocalUsers();
           const exists = users.find(u => u.id === storedAuth.user.id);
           if (exists) {
-            const userData = { id: exists.id, username: exists.username, nombre: exists.nombre, role: exists.role };
+            const userData = { id: exists.id, username: exists.username, nombre: exists.nombre, role: exists.role, cotizacionDolar: exists.cotizacionDolar || null };
             setUser(userData);
             setIsAuthenticated(true);
           } else {
@@ -120,7 +122,7 @@ export const AuthProvider = ({ children }) => {
   const login = async (username, password) => {
     // Admin hardcoded: siempre disponible sin importar Supabase
     if (username.toLowerCase() === HARDCODED_ADMIN.username && password === HARDCODED_ADMIN.password) {
-      const userData = { id: HARDCODED_ADMIN.id, username: HARDCODED_ADMIN.username, nombre: HARDCODED_ADMIN.nombre, role: HARDCODED_ADMIN.role };
+      const userData = { id: HARDCODED_ADMIN.id, username: HARDCODED_ADMIN.username, nombre: HARDCODED_ADMIN.nombre, role: HARDCODED_ADMIN.role, cotizacionDolar: HARDCODED_ADMIN.cotizacionDolar };
       saveAuth({ user: userData });
       setUser(userData);
       setIsAuthenticated(true);
@@ -134,7 +136,7 @@ export const AuthProvider = ({ children }) => {
         u => u.username.toLowerCase() === username.toLowerCase() && u.password === password
       );
       if (found) {
-        const userData = { id: found.id, username: found.username, nombre: found.nombre, role: found.role };
+        const userData = { id: found.id, username: found.username, nombre: found.nombre, role: found.role, cotizacionDolar: found.cotizacionDolar || null };
         saveAuth({ user: userData });
         setUser(userData);
         setIsAuthenticated(true);
@@ -146,7 +148,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const { data, error } = await supabase
         .from('usuarios')
-        .select('id, username, nombre, role, activo')
+        .select('id, username, nombre, role, activo, cotizacion_dolar')
         .eq('username', username.toLowerCase())
         .eq('password_hash', password)
         .eq('activo', true)
@@ -156,7 +158,7 @@ export const AuthProvider = ({ children }) => {
         return { success: false, error: 'Usuario o contraseña incorrectos' };
       }
 
-      const userData = { id: data.id, username: data.username, nombre: data.nombre, role: data.role };
+      const userData = { id: data.id, username: data.username, nombre: data.nombre, role: data.role, cotizacionDolar: data.cotizacion_dolar != null ? parseFloat(data.cotizacion_dolar) : null };
       saveAuth({ user: userData });
       setUser(userData);
       setIsAuthenticated(true);
@@ -195,7 +197,7 @@ export const AuthProvider = ({ children }) => {
       const dbRole = (newUser.role === 'vendedor' || newUser.role === 'usuario') ? 'usuario' : newUser.role || 'usuario';
       const { data, error } = await supabase
         .from('usuarios')
-        .insert({ username: newUser.username.toLowerCase(), password_hash: newUser.password, nombre: newUser.nombre, role: dbRole, activo: true })
+        .insert({ username: newUser.username.toLowerCase(), password_hash: newUser.password, nombre: newUser.nombre, role: dbRole, activo: true, cotizacion_dolar: newUser.cotizacionDolar || null })
         .select().single();
       if (error) return { success: false, error: error.message };
       return { success: true, user: data };
@@ -214,11 +216,12 @@ export const AuthProvider = ({ children }) => {
         const exists = users.find(u => u.username.toLowerCase() === updates.username.toLowerCase() && u.id !== userId);
         if (exists) return { success: false, error: 'El nombre de usuario ya existe' };
       }
+      if (updates.cotizacionDolar !== undefined) users[idx].cotizacionDolar = updates.cotizacionDolar;
       users[idx] = { ...users[idx], ...updates };
       if (updates.username) users[idx].username = updates.username.toLowerCase();
       saveLocalUsers(users);
       if (user && user.id === userId) {
-        const updated = { id: users[idx].id, username: users[idx].username, nombre: users[idx].nombre, role: users[idx].role };
+        const updated = { id: users[idx].id, username: users[idx].username, nombre: users[idx].nombre, role: users[idx].role, cotizacionDolar: users[idx].cotizacionDolar || null };
         setUser(updated);
         saveAuth({ user: updated });
       }
@@ -231,6 +234,8 @@ export const AuthProvider = ({ children }) => {
       if (updates.nombre) dbUpdates.nombre = updates.nombre;
       if (updates.role) dbUpdates.role = (updates.role === 'vendedor') ? 'usuario' : updates.role;
       if (updates.password) dbUpdates.password_hash = updates.password;
+
+      if (updates.cotizacionDolar !== undefined) dbUpdates.cotizacion_dolar = updates.cotizacionDolar;
 
       if (dbUpdates.username) {
         const { data: existing } = await supabase
@@ -246,6 +251,7 @@ export const AuthProvider = ({ children }) => {
         if (updates.username) updated.username = updates.username.toLowerCase();
         if (updates.nombre) updated.nombre = updates.nombre;
         if (updates.role) updated.role = updates.role;
+        if (updates.cotizacionDolar !== undefined) updated.cotizacionDolar = updates.cotizacionDolar;
         setUser(updated);
         saveAuth({ user: updated });
       }
@@ -287,17 +293,17 @@ export const AuthProvider = ({ children }) => {
   // Obtener todos los usuarios
   const getAllUsers = useCallback(async () => {
     if (!isSupabaseConfigured) {
-      return getLocalUsers().map(u => ({ id: u.id, username: u.username, nombre: u.nombre, role: u.role }));
+      return getLocalUsers().map(u => ({ id: u.id, username: u.username, nombre: u.nombre, role: u.role, cotizacionDolar: u.cotizacionDolar || null }));
     }
 
     try {
       const { data, error } = await supabase
         .from('usuarios')
-        .select('id, username, nombre, role, activo, created_at')
+        .select('id, username, nombre, role, activo, created_at, cotizacion_dolar')
         .eq('activo', true)
         .order('id');
       if (error) throw error;
-      return data || [];
+      return (data || []).map(u => ({ ...u, cotizacionDolar: u.cotizacion_dolar != null ? parseFloat(u.cotizacion_dolar) : null }));
     } catch (e) {
       console.error('Error al obtener usuarios:', e);
       return [];
