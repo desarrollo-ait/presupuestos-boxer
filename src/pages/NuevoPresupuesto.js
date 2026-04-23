@@ -158,7 +158,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
 
   // Helper: check if method is "contado" type (not cuotas, not stripe)
   const isContado = (nombre) => {
-    return /contado/i.test(nombre) && !/stripe/i.test(nombre);
+    return /contado/i.test(nombre);
   };
 
   const descuentosActivos = useMemo(() => {
@@ -369,7 +369,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                       )}
                       {isContado(mp.nombre) && getMesesPeriodo(p.key) > 0 && (
                         <Typography sx={{ fontSize: '0.52rem', color: '#0066CC', lineHeight: 1, mt: 0.2, fontWeight: 600 }}>
-                          {formatARS(finalVal / getMesesPeriodo(p.key), cotizacion)}/mes
+                          {isStripeMP ? formatUSD(finalVal / getMesesPeriodo(p.key)) : formatARS(finalVal / getMesesPeriodo(p.key), cotizacion)}/mes
                         </Typography>
                       )}
                     </TableCell>
@@ -598,7 +598,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                             )}
                             {isContado(mp.nombre) && getMesesPeriodo(periodo) > 0 && (
                               <Typography variant="caption" sx={{ color: '#0066CC', fontSize: '0.68rem', fontWeight: 600 }}>
-                                ({formatARS(totalConPago / getMesesPeriodo(periodo), cotizacion)}/mes)
+                                ({/stripe/i.test(mp.nombre) ? formatUSD(totalConPago / getMesesPeriodo(periodo)) : formatARS(totalConPago / getMesesPeriodo(periodo), cotizacion)}/mes)
                               </Typography>
                             )}
                           </Box>
@@ -764,7 +764,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                             )}
                             {isContado(mp.nombre) && getMesesPeriodo(c.periodo) > 0 && (
                               <Typography variant="caption" sx={{ color: '#0066CC', fontSize: '0.7rem', fontWeight: 600 }}>
-                                ({formatARS(mp.total / getMesesPeriodo(c.periodo), cotizacion)}/mes)
+                                ({/stripe/i.test(mp.nombre) ? formatUSD(mp.total / getMesesPeriodo(c.periodo)) : formatARS(mp.total / getMesesPeriodo(c.periodo), cotizacion)}/mes)
                               </Typography>
                             )}
                           </Box>
