@@ -18,7 +18,7 @@ import CancelIcon from '@mui/icons-material/Cancel';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import {
-  getConfig, saveDescuento, deleteDescuento, saveCotizacion, savePlan, formatCurrency, saveMetodoPago, deleteMetodoPago, saveDescuentosPlazo
+  getConfig, saveDescuento, deleteDescuento, savePlan, formatCurrency, saveMetodoPago, deleteMetodoPago, saveDescuentosPlazo
 } from '../services/storage';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -208,23 +208,6 @@ const Configuracion = ({ onMenuToggle }) => {
         {/* ===== TAB 1: MÉTODOS DE PAGO ===== */}
         {tab === 1 && (
           <>
-            {/* Cotización dólar */}
-            <Paper sx={{ p: 2, mb: 3, bgcolor: '#FFF8E1', border: '1px solid #FFE082' }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>Cotización Dólar:</Typography>
-                <TextField size="small" type="number" value={config.cotizacionDolar || ''}
-                  onChange={e => setConfig({ ...config, cotizacionDolar: parseFloat(e.target.value) || 0 })}
-                  disabled={readOnly} sx={{ width: 220 }}
-                  InputProps={{ startAdornment: <InputAdornment position="start">$</InputAdornment>, endAdornment: <InputAdornment position="end">ARS/USD</InputAdornment> }}
-                />
-                {isAdmin && (
-                  <Button size="small" variant="contained" sx={{ bgcolor: '#F9A825', '&:hover': { bgcolor: '#F57F17' } }}
-                    onClick={async () => { await saveCotizacion(config.cotizacionDolar); showSuccess(); }}>
-                    Guardar
-                  </Button>
-                )}
-              </Box>
-            </Paper>
 
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
               <Box>
