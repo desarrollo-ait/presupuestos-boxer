@@ -677,24 +677,27 @@ export const formatARS = (amountUSD, cotizacion) => {
   }).format(ars);
 };
 
-export const saveCotizacion = async (cotizacion, userId) => {
+export const saveCotizacion = async (cotizacion, userId, username) => {
   if (!isSupabaseConfigured) {
     // Guardar por usuario en localStorage
-    if (userId != null) {
-      const USERS_KEY = 'boxer_presupuestos_users';
-      const users = JSON.parse(localStorage.getItem(USERS_KEY) || '[]');
-      const idx = users.findIndex(u => u.id === userId);
-      if (idx !== -1) {
-        users[idx].cotizacionDolar = cotizacion;
-        localStorage.setItem(USERS_KEY, JSON.stringify(users));
-      }
+    const USERS_KEY = 'boxer_presupuestos_users';
+    const users = JSON.parse(localStorage.getItem(USERS_KEY) || '[]');
+    const idx = userId != null && userId !== 0
+      ? users.findIndex(u => u.id === userId)
+      : users.findIndex(u => u.username === username);
+    if (idx !== -1) {
+      users[idx].cotizacionDolar = cotizacion;
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
     }
     return { success: true };
   }
   try {
-    // Guardar solo en el usuario específico
-    if (userId != null) {
+    if (userId != null && userId !== 0) {
+      // Usuario normal: guardar por id
       await supabase.from('usuarios').update({ cotizacion_dolar: cotizacion }).eq('id', userId);
+    } else if (username) {
+      // Admin hardcoded (id=0): buscar por username en DB
+      await supabase.from('usuarios').update({ cotizacion_dolar: cotizacion }).eq('username', username.toLowerCase());
     }
     return { success: true };
   } catch (e) {

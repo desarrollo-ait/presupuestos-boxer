@@ -69,7 +69,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
       setCotizacion(finalCot);
       // Si el usuario no tiene cotización asignada, asignarle la global
       if (!userCot && user?.id != null) {
-        saveCotizacion(finalCot, user.id);
+        saveCotizacion(finalCot, user.id, user.username);
       }
     };
     loadConfig();
@@ -79,7 +79,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
   useEffect(() => {
     if (user?.id == null) return;
     const timer = setTimeout(() => {
-      saveCotizacion(cotizacion, user.id);
+      saveCotizacion(cotizacion, user.id, user.username);
       // Update auth storage so navigation keeps the value fresh
       try {
         const stored = JSON.parse(localStorage.getItem('boxer_presupuestos_auth') || '{}');
@@ -282,7 +282,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     };
     const result = await savePresupuesto(presupuesto);
     if (result.success) {
-      await saveCotizacion(cotizacion, user?.id);
+      await saveCotizacion(cotizacion, user?.id, user?.username);
       const savedNumero = result.presupuesto?.numero || presupuesto.numero;
       await generarPDF(getPDFData(savedNumero));
       setGuardado(true);
