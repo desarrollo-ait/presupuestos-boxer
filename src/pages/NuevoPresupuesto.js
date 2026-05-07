@@ -68,7 +68,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
       const finalCot = userCot || globalCot;
       setCotizacion(finalCot);
       // Si el usuario no tiene cotización asignada, asignarle la global
-      if (!userCot && user?.id) {
+      if (!userCot && user?.id != null) {
         saveCotizacion(finalCot, user.id);
       }
     };
@@ -77,7 +77,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
 
   // Auto-save cotizacion per user when it changes (debounced)
   useEffect(() => {
-    if (!user?.id) return;
+    if (user?.id == null) return;
     const timer = setTimeout(() => {
       saveCotizacion(cotizacion, user.id);
       // Update auth storage so navigation keeps the value fresh

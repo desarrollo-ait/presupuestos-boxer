@@ -122,7 +122,10 @@ export const AuthProvider = ({ children }) => {
   const login = async (username, password) => {
     // Admin hardcoded: siempre disponible sin importar Supabase
     if (username.toLowerCase() === HARDCODED_ADMIN.username && password === HARDCODED_ADMIN.password) {
-      const userData = { id: HARDCODED_ADMIN.id, username: HARDCODED_ADMIN.username, nombre: HARDCODED_ADMIN.nombre, role: HARDCODED_ADMIN.role, cotizacionDolar: HARDCODED_ADMIN.cotizacionDolar };
+      // Leer cotizacion guardada previamente del admin
+      const prevAuth = getStoredAuth();
+      const prevCot = (prevAuth?.user?.id === HARDCODED_ADMIN.id) ? prevAuth.user.cotizacionDolar : null;
+      const userData = { id: HARDCODED_ADMIN.id, username: HARDCODED_ADMIN.username, nombre: HARDCODED_ADMIN.nombre, role: HARDCODED_ADMIN.role, cotizacionDolar: prevCot || HARDCODED_ADMIN.cotizacionDolar };
       saveAuth({ user: userData });
       setUser(userData);
       setIsAuthenticated(true);
