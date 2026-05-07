@@ -63,7 +63,14 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     const loadConfig = async () => {
       const cfg = await getConfig();
       setConfig(cfg);
-      setCotizacion(user?.cotizacionDolar || cfg.cotizacionDolar || 1200);
+      const userCot = user?.cotizacionDolar;
+      const globalCot = cfg.cotizacionDolar || 1200;
+      const finalCot = userCot || globalCot;
+      setCotizacion(finalCot);
+      // Si el usuario no tiene cotización asignada, asignarle la global
+      if (!userCot && user?.id) {
+        saveCotizacion(finalCot, user.id);
+      }
     };
     loadConfig();
   }, []);

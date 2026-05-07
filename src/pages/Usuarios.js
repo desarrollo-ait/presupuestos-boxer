@@ -18,6 +18,7 @@ import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import MenuIcon from '@mui/icons-material/Menu';
 import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
 import { useAuth } from '../contexts/AuthContext';
+import { getConfig } from '../services/storage';
 
 const Usuarios = ({ onMenuToggle }) => {
   const { getAllUsers, addUser, updateUser, deleteUser, user: currentUser } = useAuth();
@@ -34,6 +35,23 @@ const Usuarios = ({ onMenuToggle }) => {
   const cargarUsuarios = async () => {
     const users = await getAllUsers();
     setUsuarios(users);
+  };
+
+  const handleAsignarDolarGlobal = async () => {
+    const cfg = await getConfig();
+    const globalCot = cfg.cotizacionDolar || 1200;
+    let count = 0;
+    for (const u of usuarios) {
+      if (!u.cotizacionDolar) {
+        await updateUser(u.id, { cotizacionDolar: globalCot });
+        count++;
+      }
+    }
+    if (count > 0) {
+      setGuardado(true);
+      setTimeout(() => setGuardado(false), 3000);
+      await cargarUsuarios();
+    }
   };
 
   useEffect(() => {
@@ -97,7 +115,7 @@ const Usuarios = ({ onMenuToggle }) => {
 
   const handleNuevo = () => {
     setEditando(null);
-    setForm({ username: '', password: '', nombre: '', role: 'vendedor' });
+    setForm({ username: '', password: '', nombre: '', role: 'vendedor', cotizacionDolar: '' });
     setDialogOpen(true);
   };
 
@@ -118,9 +136,17 @@ const Usuarios = ({ onMenuToggle }) => {
               Gestión de Vendedores
             </Typography>
           </Box>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={handleNuevo} sx={{ mt: { xs: 0.5, md: 1 } }}>
-            {isMobile ? 'Nuevo' : 'Nuevo Vendedor'}
-          </Button>
+          <Box sx={{ display: 'flex', gap: 1, mt: { xs: 0.5, md: 1 } }}>
+            {usuarios.some(u => !u.cotizacionDolar) && (
+              <Button variant="outlined" startIcon={<AttachMoneyIcon />} onClick={handleAsignarDolarGlobal}
+                sx={{ whiteSpace: 'nowrap' }}>
+                {isMobile ? 'Asignar $' : 'Asignar dólar a todos'}
+              </Button>
+            )}
+            <Button variant="contained" startIcon={<AddIcon />} onClick={handleNuevo}>
+              {isMobile ? 'Nuevo' : 'Nuevo Vendedor'}
+            </Button>
+          </Box>
         </Box>
 
         {guardado && <Alert severity="success" sx={{ mb: 3 }} onClose={() => setGuardado(false)}>Vendedor guardado exitosamente</Alert>}
