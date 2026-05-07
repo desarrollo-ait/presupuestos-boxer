@@ -68,6 +68,23 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     loadConfig();
   }, []);
 
+  // Auto-save cotizacion per user when it changes (debounced)
+  useEffect(() => {
+    if (!user?.id) return;
+    const timer = setTimeout(() => {
+      saveCotizacion(cotizacion, user.id);
+      // Update auth storage so navigation keeps the value fresh
+      try {
+        const stored = JSON.parse(localStorage.getItem('boxer_presupuestos_auth') || '{}');
+        if (stored.user) {
+          stored.user.cotizacionDolar = cotizacion;
+          localStorage.setItem('boxer_presupuestos_auth', JSON.stringify(stored));
+        }
+      } catch (e) { /* ignore */ }
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [cotizacion, user?.id]);
+
   // Initialize per-plan states when config loads
   useEffect(() => {
     if (!config) return;
@@ -258,7 +275,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     };
     const result = await savePresupuesto(presupuesto);
     if (result.success) {
-      await saveCotizacion(cotizacion);
+      await saveCotizacion(cotizacion, user?.id);
       const savedNumero = result.presupuesto?.numero || presupuesto.numero;
       await generarPDF(getPDFData(savedNumero));
       setGuardado(true);

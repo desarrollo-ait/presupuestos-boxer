@@ -677,16 +677,24 @@ export const formatARS = (amountUSD, cotizacion) => {
   }).format(ars);
 };
 
-export const saveCotizacion = async (cotizacion) => {
+export const saveCotizacion = async (cotizacion, userId) => {
   if (!isSupabaseConfigured) {
-    const config = getLocalConfig();
-    config.cotizacionDolar = cotizacion;
-    return saveLocalConfig(config);
+    // Guardar por usuario en localStorage
+    if (userId != null) {
+      const USERS_KEY = 'boxer_presupuestos_users';
+      const users = JSON.parse(localStorage.getItem(USERS_KEY) || '[]');
+      const idx = users.findIndex(u => u.id === userId);
+      if (idx !== -1) {
+        users[idx].cotizacionDolar = cotizacion;
+        localStorage.setItem(USERS_KEY, JSON.stringify(users));
+      }
+    }
+    return { success: true };
   }
   try {
-    const { data: existing } = await supabase.from('empresa').select('id').limit(1).maybeSingle();
-    if (existing) {
-      await supabase.from('empresa').update({ cotizacion_dolar: cotizacion }).eq('id', existing.id);
+    // Guardar solo en el usuario específico
+    if (userId != null) {
+      await supabase.from('usuarios').update({ cotizacion_dolar: cotizacion }).eq('id', userId);
     }
     return { success: true };
   } catch (e) {
