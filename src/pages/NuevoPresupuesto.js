@@ -4,7 +4,7 @@
  * Each plan shown as independent cockpit with its own state
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Container, Box, Typography, Paper, Button, TextField, Grid,
@@ -75,12 +75,32 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     loadConfig();
   }, []);
 
+  // Refs to always have latest cotizacion/user available in cleanup
+  const cotizacionRef = useRef(cotizacion);
+  const userRef = useRef(user);
+  useEffect(() => { cotizacionRef.current = cotizacion; }, [cotizacion]);
+  useEffect(() => { userRef.current = user; }, [user]);
+
+  // Save on unmount - ensures navigation doesn't lose the last change
+  useEffect(() => {
+    return () => {
+      const u = userRef.current;
+      const cot = cotizacionRef.current;
+      if (u?.id != null) {
+        saveCotizacion(cot, u.id, u.username);
+        try {
+          const stored = JSON.parse(localStorage.getItem('boxer_presupuestos_auth') || '{}');
+          if (stored.user) { stored.user.cotizacionDolar = cot; localStorage.setItem('boxer_presupuestos_auth', JSON.stringify(stored)); }
+        } catch (e) { /* ignore */ }
+      }
+    };
+  }, []);
+
   // Auto-save cotizacion per user when it changes (debounced)
   useEffect(() => {
     if (user?.id == null) return;
     const timer = setTimeout(() => {
       saveCotizacion(cotizacion, user.id, user.username);
-      // Update auth storage so navigation keeps the value fresh
       try {
         const stored = JSON.parse(localStorage.getItem('boxer_presupuestos_auth') || '{}');
         if (stored.user) {
@@ -88,7 +108,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
           localStorage.setItem('boxer_presupuestos_auth', JSON.stringify(stored));
         }
       } catch (e) { /* ignore */ }
-    }, 1000);
+    }, 800);
     return () => clearTimeout(timer);
   }, [cotizacion, user?.id]);
 
@@ -448,6 +468,16 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
               </Box>
             </>
           )}
+          <Divider orientation="vertical" flexItem />
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <Typography variant="caption" sx={{ fontWeight: 600, color: '#555', whiteSpace: 'nowrap' }}>USD:</Typography>
+            <TextField
+              size="small" type="number" value={cotizacion}
+              onChange={e => setCotizacion(parseFloat(e.target.value) || 0)}
+              sx={{ width: 90, '& .MuiInputBase-input': { py: 0.4, px: 0.8, fontSize: '0.78rem', fontWeight: 700 } }}
+              InputProps={{ startAdornment: <InputAdornment position="start"><Typography sx={{ fontSize: '0.72rem', color: '#555' }}>$</Typography></InputAdornment> }}
+            />
+          </Box>
           <Divider orientation="vertical" flexItem />
           <Button variant="outlined" size="small" startIcon={<AddIcon />} onClick={() => handleGuardarCotizacion(plan)}
             sx={{ ml: 'auto', fontSize: '0.75rem', textTransform: 'none', whiteSpace: 'nowrap', height: 28, borderColor: plan.color, color: plan.color }}>
