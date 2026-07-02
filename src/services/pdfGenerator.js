@@ -125,6 +125,7 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
   const allModulos = cot.allModulos || null;
   const metodos = cot.metodosPago || [];
   const total = cot.total || 0;
+  const subtotal = cot.subtotal || total;
   const descuento = cot.descuento || null;
 
   y = checkPage(doc, y, 80);
@@ -184,13 +185,38 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
     y = startY + rows * lineH + 3;
   }
 
-  // --- Descuento ---
+  // --- Subtotal / Descuento / Total ---
   if (descuento && descuento.porcentaje > 0) {
+    const descuentoMonto = subtotal - total;
+    y = checkPage(doc, y, 28);
+
+    // Subtotal (bruto)
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
+    doc.setFontSize(8);
+    doc.setTextColor(...GRAY);
+    doc.text('Subtotal:', margin, y);
+    doc.setFont('helvetica', 'bold');
+    doc.text(fmtARS(subtotal, cotiz) + ' + IVA', margin + contentW * 0.48, y);
+    y += 5;
+
+    // Descuento
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
     doc.setTextColor(34, 139, 34);
     doc.text(`Descuento: ${descuento.nombre} (-${descuento.porcentaje}%)`, margin, y);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`-${fmtARS(descuentoMonto, cotiz)}`, margin + contentW * 0.48, y);
     y += 5;
+
+    // Total neto
+    drawLine(doc, margin, y, margin + contentW * 0.70, LIGHT);
+    y += 3;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(...ACCENT);
+    doc.text('Total:', margin, y);
+    doc.text(fmtARS(total, cotiz) + ' + IVA', margin + contentW * 0.48, y);
+    y += 7;
   }
 
   // --- Formas de pago table (with IVA) ---
@@ -456,6 +482,7 @@ export const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPa
         allModulos: cot.allModulos || null,
         metodosPago: cot.metodosPago || [],
         total: cot.total || 0,
+        subtotal: cot.subtotal || cot.total || 0,
         descuento: cot.descuento || null
       });
     });
@@ -466,6 +493,7 @@ export const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPa
       modulos: adicionales || [],
       metodosPago: allMetodosPago,
       total: calculos?.total || 0,
+      subtotal: calculos?.subtotal || calculos?.total || 0,
       descuento: descuento || null
     });
   }
