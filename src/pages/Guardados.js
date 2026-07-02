@@ -9,7 +9,8 @@ import {
   TableContainer, TableHead, TableRow, Chip, Button, TextField,
   InputAdornment, IconButton, Dialog, DialogContent,
   DialogActions, Alert, Grid, useMediaQuery, useTheme,
-  Card, CardContent, CardActions, Collapse, Tabs, Tab
+  Card, CardContent, CardActions, Collapse, Tabs, Tab,
+  FormControl, InputLabel, Select, MenuItem
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -45,6 +46,7 @@ const Guardados = ({ onMenuToggle }) => {
   const [filtroTelefono, setFiltroTelefono] = useState('');
   const [filtroFechaDesde, setFiltroFechaDesde] = useState('');
   const [filtroFechaHasta, setFiltroFechaHasta] = useState('');
+  const [filtroVendedor, setFiltroVendedor] = useState('');
 
   const cargarDatos = async () => {
     const [data, cfg] = await Promise.all([getPresupuestos(), getConfig()]);
@@ -128,6 +130,7 @@ const Guardados = ({ onMenuToggle }) => {
       hasta.setHours(23, 59, 59, 999);
       if (d > hasta) return false;
     }
+    if (filtroVendedor && (p.creadoPor || '') !== filtroVendedor) return false;
     return true;
   });
 
@@ -137,7 +140,7 @@ const Guardados = ({ onMenuToggle }) => {
   };
 
   const limpiarFiltros = () => {
-    setFiltroCliente(''); setFiltroEmpresa(''); setFiltroTelefono(''); setFiltroFechaDesde(''); setFiltroFechaHasta('');
+    setFiltroCliente(''); setFiltroEmpresa(''); setFiltroTelefono(''); setFiltroFechaDesde(''); setFiltroFechaHasta(''); setFiltroVendedor('');
   };
 
   return (
@@ -175,7 +178,7 @@ const Guardados = ({ onMenuToggle }) => {
               sx={{ color: showFilters ? '#0066CC' : '#757575' }}>
               Filtros {showFilters ? '▲' : '▼'}
             </Button>
-            {(filtroCliente || filtroEmpresa || filtroTelefono || filtroFechaDesde || filtroFechaHasta) && (
+            {(filtroCliente || filtroEmpresa || filtroTelefono || filtroFechaDesde || filtroFechaHasta || filtroVendedor) && (
               <Button size="small" onClick={limpiarFiltros} sx={{ color: '#d32f2f' }}>Limpiar filtros</Button>
             )}
           </Box>
@@ -203,6 +206,19 @@ const Guardados = ({ onMenuToggle }) => {
                 <TextField fullWidth size="small" label="Hasta" type="date" value={filtroFechaHasta}
                   onChange={e => setFiltroFechaHasta(e.target.value)} InputLabelProps={{ shrink: true }} />
               </Grid>
+              {isAdmin && (
+                <Grid item xs={12} sm={6} md={2}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel>Vendedor</InputLabel>
+                    <Select value={filtroVendedor} label="Vendedor" onChange={e => setFiltroVendedor(e.target.value)}>
+                      <MenuItem value="">Todos</MenuItem>
+                      {[...new Set(presupuestos.map(p => p.creadoPor).filter(Boolean))].sort().map(v => (
+                        <MenuItem key={v} value={v}>{v}</MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Grid>
+              )}
             </Grid>
           </Collapse>
         </Paper>
