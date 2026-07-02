@@ -227,18 +227,8 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
     doc.text('FORMAS DE INVERSI\u00d3N', margin, y);
     y += 5;
 
-    // Precio base line
+    // Check if any method has a percentage adjustment
     const hasAnyPct = metodos.some(mp => (mp.porcentaje || 0) !== 0);
-    if (hasAnyPct) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-      doc.setTextColor(...GRAY);
-      doc.text('Precio base:', margin, y);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(...BLUE);
-      doc.text(fmtARS(total, cotiz) + ' + IVA', margin + contentW * 0.48, y);
-      y += 6;
-    }
 
     // Table header
     drawLine(doc, margin, y, rightX, LIGHT);
@@ -247,9 +237,14 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
     doc.setFontSize(7);
     doc.setTextColor(...GRAY);
     doc.text('Forma de Pago', margin, y + 3);
-    doc.text('Total', margin + contentW * 0.48, y + 3);
-    doc.text('Cuota', margin + contentW * 0.70, y + 3);
-    doc.text('Recargo / Descuento', rightX, y + 3, { align: 'right' });
+    if (hasAnyPct) {
+      doc.text('Precio Base', margin + contentW * 0.30, y + 3);
+      doc.text('Dto / Rec', margin + contentW * 0.54, y + 3);
+      doc.text('Total', margin + contentW * 0.72, y + 3);
+    } else {
+      doc.text('Total', margin + contentW * 0.48, y + 3);
+      doc.text('Cuota', margin + contentW * 0.70, y + 3);
+    }
     y += 5;
     drawLine(doc, margin, y, rightX, LIGHT);
     y += 2;
@@ -263,50 +258,83 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
       const numCuotas = cuotasMatch ? parseInt(cuotasMatch[1]) : 0;
       const valorCuota = numCuotas > 0 ? totalBase / numCuotas : 0;
 
-      // Row
+      // Nombre
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8);
       doc.setTextColor(...BLUE);
       doc.text(mp.nombre, margin, y + 3);
 
-      // Total: USD para Stripe, ARS + IVA para el resto
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.5);
-      if (isStripe) {
-        doc.text(fmtUSD(totalBase), margin + contentW * 0.48, y + 3);
-      } else {
-        doc.text(fmtARS(totalBase, cotiz) + ' + IVA', margin + contentW * 0.48, y + 3);
-      }
-
-      // Cuota
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.5);
-      doc.setTextColor(...GRAY);
-      if (numCuotas > 0) {
-        const cuotaStr = isStripe ? fmtUSD(valorCuota) : fmtARS(valorCuota, cotiz) + ' + IVA';
-        doc.text(`${numCuotas}x ${cuotaStr}`, margin + contentW * 0.70, y + 3);
-      } else {
-        doc.text('\u2014', margin + contentW * 0.70, y + 3);
-      }
-
-      // Recargo/Descuento con monto
-      if (pct !== 0) {
-        const pctColor = pct < 0 ? [34, 139, 34] : [200, 80, 0];
-        const montoAjuste = total * Math.abs(pct) / 100;
-        const signo = pct < 0 ? '-' : '+';
-        doc.setTextColor(...pctColor);
-        doc.setFontSize(7.5);
-        doc.text(`${pct > 0 ? '+' : ''}${pct}%`, rightX, y + 3, { align: 'right' });
-        // Monto del descuento/recargo debajo
-        doc.setFontSize(6.5);
-        doc.text(`${signo}${fmtARS(montoAjuste, cotiz)}`, rightX, y + 7, { align: 'right' });
-      } else {
+      if (hasAnyPct) {
+        // Layout con desglose: Precio Base | Dto/Rec | Total
+        // Precio base (antes del ajuste del método de pago)
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
         doc.setTextColor(...GRAY);
+        if (isStripe) {
+          doc.text(fmtUSD(total), margin + contentW * 0.30, y + 3);
+        } else {
+          doc.text(fmtARS(total, cotiz) + ' + IVA', margin + contentW * 0.30, y + 3);
+        }
+
+        // Descuento/Recargo
+        if (pct !== 0) {
+          const montoAjuste = total * Math.abs(pct) / 100;
+          const pctColor = pct < 0 ? [34, 139, 34] : [200, 80, 0];
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.5);
+          doc.setTextColor(...pctColor);
+          const signo = pct < 0 ? '-' : '+';
+          doc.text(`${pct > 0 ? '+' : ''}${pct}% (${signo}${fmtARS(montoAjuste, cotiz)})`, margin + contentW * 0.54, y + 3);
+        } else {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.5);
+          doc.setTextColor(...GRAY);
+          doc.text('\u2014', margin + contentW * 0.54, y + 3);
+        }
+
+        // Total final
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(...ACCENT);
+        if (isStripe) {
+          doc.text(fmtUSD(totalBase), margin + contentW * 0.72, y + 3);
+        } else {
+          doc.text(fmtARS(totalBase, cotiz) + ' + IVA', margin + contentW * 0.72, y + 3);
+        }
+
+        // Cuota debajo si aplica
+        if (numCuotas > 0) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7);
+          doc.setTextColor(...GRAY);
+          const cuotaStr = isStripe ? fmtUSD(valorCuota) : fmtARS(valorCuota, cotiz) + ' + IVA';
+          doc.text(`${numCuotas} cuotas de ${cuotaStr}`, margin + contentW * 0.72, y + 8);
+          y += 5;
+        }
+      } else {
+        // Layout simple sin descuentos: Total | Cuota
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(...ACCENT);
+        if (isStripe) {
+          doc.text(fmtUSD(totalBase), margin + contentW * 0.48, y + 3);
+        } else {
+          doc.text(fmtARS(totalBase, cotiz) + ' + IVA', margin + contentW * 0.48, y + 3);
+        }
+
+        // Cuota
+        doc.setFont('helvetica', 'normal');
         doc.setFontSize(7.5);
-        doc.text('\u2014', rightX, y + 3, { align: 'right' });
+        doc.setTextColor(...GRAY);
+        if (numCuotas > 0) {
+          const cuotaStr = isStripe ? fmtUSD(valorCuota) : fmtARS(valorCuota, cotiz) + ' + IVA';
+          doc.text(`${numCuotas}x ${cuotaStr}`, margin + contentW * 0.70, y + 3);
+        } else {
+          doc.text('\u2014', margin + contentW * 0.70, y + 3);
+        }
       }
 
-      y += 12;
+      y += 10;
       drawLine(doc, margin, y, rightX, [230, 230, 230]);
       y += 2;
     });
