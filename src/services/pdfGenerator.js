@@ -227,6 +227,19 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
     doc.text('FORMAS DE INVERSI\u00d3N', margin, y);
     y += 5;
 
+    // Precio base line
+    const hasAnyPct = metodos.some(mp => (mp.porcentaje || 0) !== 0);
+    if (hasAnyPct) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(...GRAY);
+      doc.text('Precio base:', margin, y);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(...BLUE);
+      doc.text(fmtARS(total, cotiz) + ' + IVA', margin + contentW * 0.48, y);
+      y += 6;
+    }
+
     // Table header
     drawLine(doc, margin, y, rightX, LIGHT);
     y += 1;
@@ -242,7 +255,7 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
     y += 2;
 
     metodos.forEach((mp) => {
-      y = checkPage(doc, y, 15);
+      y = checkPage(doc, y, 20);
       const totalBase = mp.total || total;
       const isStripe = /stripe/i.test(mp.nombre);
       const pct = mp.porcentaje || 0;
@@ -276,19 +289,24 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
         doc.text('\u2014', margin + contentW * 0.70, y + 3);
       }
 
-      // Recargo/Descuento
+      // Recargo/Descuento con monto
       if (pct !== 0) {
         const pctColor = pct < 0 ? [34, 139, 34] : [200, 80, 0];
+        const montoAjuste = total * Math.abs(pct) / 100;
+        const signo = pct < 0 ? '-' : '+';
         doc.setTextColor(...pctColor);
         doc.setFontSize(7.5);
         doc.text(`${pct > 0 ? '+' : ''}${pct}%`, rightX, y + 3, { align: 'right' });
+        // Monto del descuento/recargo debajo
+        doc.setFontSize(6.5);
+        doc.text(`${signo}${fmtARS(montoAjuste, cotiz)}`, rightX, y + 7, { align: 'right' });
       } else {
         doc.setTextColor(...GRAY);
         doc.setFontSize(7.5);
         doc.text('\u2014', rightX, y + 3, { align: 'right' });
       }
 
-      y += 10;
+      y += 12;
       drawLine(doc, margin, y, rightX, [230, 230, 230]);
       y += 2;
     });
