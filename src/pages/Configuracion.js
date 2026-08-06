@@ -40,7 +40,7 @@ const Configuracion = ({ onMenuToggle }) => {
 
   const [metodoDialogOpen, setMetodoDialogOpen] = useState(false);
   const [editandoMetodo, setEditandoMetodo] = useState(null);
-  const [metodoForm, setMetodoForm] = useState({ nombre: '', activo: true, periodos: { mensual: { disponible: true, porcentaje: 0 }, trimestral: { disponible: true, porcentaje: 0 }, semestral: { disponible: true, porcentaje: 0 }, anual: { disponible: true, porcentaje: 0 } } });
+  const [metodoForm, setMetodoForm] = useState({ nombre: '', activo: true, cuotas: 0, periodos: { mensual: { disponible: true, porcentaje: 0 }, trimestral: { disponible: true, porcentaje: 0 }, semestral: { disponible: true, porcentaje: 0 }, anual: { disponible: true, porcentaje: 0 } } });
 
   const defaultPeriodos = { mensual: { disponible: true, porcentaje: 0 }, trimestral: { disponible: true, porcentaje: 0 }, semestral: { disponible: true, porcentaje: 0 }, anual: { disponible: true, porcentaje: 0 } };
 
@@ -107,13 +107,13 @@ const Configuracion = ({ onMenuToggle }) => {
 
   const openEditMetodo = (mp) => {
     setEditandoMetodo(mp);
-    setMetodoForm({ nombre: mp.nombre, activo: mp.activo, periodos: { ...defaultPeriodos, ...mp.periodos } });
+    setMetodoForm({ nombre: mp.nombre, activo: mp.activo, cuotas: mp.cuotas || 0, periodos: { ...defaultPeriodos, ...mp.periodos } });
     setMetodoDialogOpen(true);
   };
 
   const openNewMetodo = () => {
     setEditandoMetodo(null);
-    setMetodoForm({ nombre: '', activo: true, periodos: { ...defaultPeriodos } });
+    setMetodoForm({ nombre: '', activo: true, cuotas: 0, periodos: { ...defaultPeriodos } });
     setMetodoDialogOpen(true);
   };
 
@@ -237,6 +237,7 @@ const Configuracion = ({ onMenuToggle }) => {
                 <TableHead>
                   <TableRow>
                     <TableCell sx={{ fontWeight: 600 }}>Método</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }} align="center">Cuotas</TableCell>
                     <TableCell sx={{ fontWeight: 600 }} align="center">Mensual</TableCell>
                     <TableCell sx={{ fontWeight: 600 }} align="center">Trimestral</TableCell>
                     <TableCell sx={{ fontWeight: 600 }} align="center">Semestral</TableCell>
@@ -249,6 +250,9 @@ const Configuracion = ({ onMenuToggle }) => {
                   {metodosPago.map(mp => (
                     <TableRow key={mp.id} hover>
                       <TableCell><Typography variant="body2" sx={{ fontWeight: 600 }}>{mp.nombre}</Typography></TableCell>
+                      <TableCell align="center">
+                        <Chip label={mp.cuotas > 0 ? `${mp.cuotas}x` : 'Contado'} size="small" sx={{ fontSize: '0.7rem' }} />
+                      </TableCell>
                       {['mensual', 'trimestral', 'semestral', 'anual'].map(per => {
                         const info = mp.periodos[per];
                         if (!info?.disponible) return (
@@ -680,6 +684,12 @@ const Configuracion = ({ onMenuToggle }) => {
           <Box sx={{ pt: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
             <TextField fullWidth label="Nombre" value={metodoForm.nombre}
               onChange={e => setMetodoForm({ ...metodoForm, nombre: e.target.value })} />
+            <TextField
+              type="number" label="Cantidad de cuotas" value={metodoForm.cuotas}
+              onChange={e => setMetodoForm({ ...metodoForm, cuotas: parseInt(e.target.value) || 0 })}
+              helperText="0 = pago único (contado). Se usa para dividir el precio neto y mostrar el valor de cada cuota."
+              sx={{ width: 260 }}
+            />
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <Switch checked={metodoForm.activo} onChange={e => setMetodoForm({ ...metodoForm, activo: e.target.checked })} />
               <Typography variant="body2">{metodoForm.activo ? 'Activo' : 'Inactivo'}</Typography>

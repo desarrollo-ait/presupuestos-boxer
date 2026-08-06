@@ -521,7 +521,7 @@ const Guardados = ({ onMenuToggle }) => {
                                 const mpTotal = mp.total || currentOpt.total || 0;
                                 const pct = mp.porcentaje || 0;
                                 const cuotasMatch = mp.nombre.match(/(\d+)\s*cuota/i);
-                                const numCuotas = cuotasMatch ? parseInt(cuotasMatch[1]) : 0;
+                                const numCuotas = mp.cuotas != null && mp.cuotas > 0 ? mp.cuotas : (cuotasMatch ? parseInt(cuotasMatch[1]) : 0);
                                 const valorCuota = numCuotas > 0 ? mpTotal / numCuotas : 0;
                                 return (
                                   <TableRow key={mi} sx={{ '&:nth-of-type(even)': { bgcolor: '#fafafa' } }}>

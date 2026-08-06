@@ -232,7 +232,7 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
       const isStripe = /stripe/i.test(mp.nombre);
       const pct = mp.porcentaje || 0;
       const cuotasMatch = mp.nombre.match(/(\d+)\s*cuota/i);
-      const numCuotas = cuotasMatch ? parseInt(cuotasMatch[1]) : 0;
+      const numCuotas = mp.cuotas != null && mp.cuotas > 0 ? mp.cuotas : (cuotasMatch ? parseInt(cuotasMatch[1]) : 0);
       const valorCuota = numCuotas > 0 ? totalBase / numCuotas : 0;
 
       // Nombre

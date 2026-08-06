@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS metodos_pago (
   id BIGSERIAL PRIMARY KEY,
   nombre TEXT NOT NULL,
   activo BOOLEAN DEFAULT true,
+  cuotas INT DEFAULT 0,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -363,3 +364,14 @@ Primero se hará una reunión de "Kick Off" con el implementador para planificar
 Cromosol, Expoyer, BBA, A B C, DM Compras, Taranto, Autocor, Zerbini, Dercli, Arcore, Autopartes Juniors
 **Funcionalidad Artículo Padre / Agrupación de Artículos**'
 WHERE nombre = 'Plan Premium' AND (contenido_pdf IS NULL OR contenido_pdf = '');
+
+-- =============================================
+-- MIGRACIÓN: Cantidad de cuotas configurable por método de pago
+-- =============================================
+
+ALTER TABLE metodos_pago ADD COLUMN IF NOT EXISTS cuotas INT DEFAULT 0;
+
+-- Backfill: extraer el número de cuotas del nombre existente (ej. "3 cuotas echeq" -> 3)
+UPDATE metodos_pago
+SET cuotas = COALESCE((regexp_match(nombre, '(\d+)\s*cuota'))[1]::int, 0)
+WHERE cuotas IS NULL OR cuotas = 0;

@@ -188,8 +188,20 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     return base + base * (pct / 100);
   };
 
-  // Helper: extract number of cuotas from payment method name (e.g. "3 cuotas tarjeta" => 3)
-  const getCuotas = (nombre) => {
+  // Helper: obtiene la cantidad de cuotas de un método de pago.
+  // Prioriza el campo configurable `cuotas`, con fallback a parsear el nombre (ej. "3 cuotas tarjeta" => 3)
+  // para métodos guardados antes de que existiera el campo explícito.
+  const getCuotas = (mpOrNombre) => {
+    if (mpOrNombre && typeof mpOrNombre === 'object') {
+      if (mpOrNombre.cuotas != null && mpOrNombre.cuotas > 0) return mpOrNombre.cuotas;
+      const configuredMp = (config?.metodosPago || []).find(m => m.nombre === mpOrNombre.nombre);
+      if (configuredMp?.cuotas > 0) return configuredMp.cuotas;
+      const match = (mpOrNombre.nombre || '').match(/(\d+)\s*cuota/i);
+      return match ? parseInt(match[1]) : 0;
+    }
+    const nombre = mpOrNombre || '';
+    const configuredMp = (config?.metodosPago || []).find(m => m.nombre === nombre);
+    if (configuredMp?.cuotas > 0) return configuredMp.cuotas;
     const match = nombre.match(/(\d+)\s*cuota/i);
     return match ? parseInt(match[1]) : 0;
   };
