@@ -22,7 +22,7 @@ import FilterListIcon from '@mui/icons-material/FilterList';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import EmailIcon from '@mui/icons-material/Email';
 import { getPresupuestos, deletePresupuesto, formatARS, getConfig } from '../services/storage';
-import { generarPDF } from '../services/pdfGenerator';
+import { generarPDF, compartirPDFs } from '../services/pdfGenerator';
 import { useAuth } from '../contexts/AuthContext';
 
 const PERIODO_LABEL = { mensual: 'Mensual', trimestral: 'Trimestral', semestral: 'Semestral', anual: 'Anual' };
@@ -82,7 +82,8 @@ const Guardados = ({ onMenuToggle }) => {
       calculos: { precioPlan: presupuesto.subtotal, subtotal: presupuesto.subtotal, descuento: presupuesto.descuentoMonto, total: presupuesto.total },
       empresa: cfg.empresa, numero: presupuesto.numero,
       cotizacionDolar: presupuesto.cotizacionDolar || cotizacion,
-      cotizaciones: presupuesto.cotizaciones
+      cotizaciones: presupuesto.cotizaciones,
+      garantia: cfg.garantia, validezDias: cfg.validezDias, planesConfig: cfg.planes
     };
   };
 
@@ -94,25 +95,25 @@ const Guardados = ({ onMenuToggle }) => {
   const handleWhatsApp = async (p) => {
     const totalARS = formatARS(p.total, p.cotizacionDolar || cotizacion);
     const msg = `Hola ${p.cliente?.nombre || ''}, te envío el presupuesto #${p.numero} de *${p.plan?.nombre}*:\n\nTotal: *${totalARS}*\n\nSaludos, Boxer Gestión`;
-    // Descargar PDF primero
     const data = await getPDFDataFromPresupuesto(p);
-    await generarPDF(data);
-    // Abrir WhatsApp con mensaje
-    let tel = (p.cliente?.telefono || '').replace(/\D/g, '');
-    if (tel && !tel.startsWith('549')) tel = '549' + tel;
-    const url = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-    window.open(url, '_blank');
+    const { shared } = await compartirPDFs(data, { mensajeTexto: msg, tituloShare: `Presupuesto #${p.numero}` });
+    if (!shared) {
+      let tel = (p.cliente?.telefono || '').replace(/\D/g, '');
+      if (tel && !tel.startsWith('549')) tel = '549' + tel;
+      const url = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(url, '_blank');
+    }
   };
 
   const handleEmail = async (p) => {
     const totalARS = formatARS(p.total, p.cotizacionDolar || cotizacion);
     const subject = `Presupuesto #${p.numero} - ${p.plan?.nombre} - Boxer Gestión`;
     const body = `Hola ${p.cliente?.nombre || ''},\n\nTe envío el presupuesto #${p.numero} (${p.plan?.nombre}):\n\nTotal: ${totalARS}\n\nSaludos,\nBoxer Gestión`;
-    // Descargar PDF primero
     const data = await getPDFDataFromPresupuesto(p);
-    await generarPDF(data);
-    // Abrir cliente de email
-    window.open(`mailto:${p.cliente?.email || ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
+    const { shared } = await compartirPDFs(data, { mensajeTexto: body, tituloShare: subject });
+    if (!shared) {
+      window.open(`mailto:${p.cliente?.email || ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
+    }
   };
 
   // Aplicar filtros

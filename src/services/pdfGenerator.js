@@ -15,42 +15,19 @@ const GRAY = [120, 120, 120];
 const LIGHT = [200, 200, 200];
 const WHITE = [255, 255, 255];
 
-// ===== Plan descriptions =====
-const PLAN_DESCRIPTIONS = {
-  'común': [
-    { bold: 'Servicio Básico de Soporte Técnico por Whatsapp e Implementación' },
-    { text: 'La implementación incluye puesta a punto del sistema, migraciones, videos explicativos y capacitaciones de 30 min por semana durante el primer mes.' }
-  ],
-  'super': [
-    { bold: 'Servicios Super' },
-    { bold: 'Servicio Avanzado de Implementación (Capacitaciones y puesta a punto del sistema) y Soporte técnico por Whatsapp' },
-    { text: 'La implementación incluye puesta a punto del sistema, migraciones, videos explicativos y capacitaciones (de 4 a 6 capacitaciones) de 1 hora por semana durante los primeros 2 meses.' },
-    { bold: 'Funcionalidad Artículo Padre / Agrupación de Artículos' },
-    { text: 'Con esta nueva funcionalidad el sistema te permite vincular artículos y asociarles códigos de tus listas de precios que te faciliten tanto la venta como la comparativa de precios.' },
-    { bullet: 'Prioridad MEDIA para Sugerencias' },
-    { bullet: 'Servidores en EEUU' },
-    { bullet: 'Cantidad de proveedores con imágenes de forma ILIMITADA' },
-    { text: 'Cromosol, Expoyer, BBA, A B C, DM Compras, Taranto, Autocor, Zerbini, Dercli, Arcore, Autopartes Juniors' },
-    { bullet: 'Actualizaciones de funcionalidades de forma semanal' },
-    { bullet: 'Posibilidad de tener diferentes márgenes de descuento y de recargo para Listas de Precios' }
-  ],
-  'premium': [
-    { bold: 'Servicios Premium' },
-    { bold: 'Servicio Premium de Implementación (Capacitaciones y puesta a punto del sistema) y Soporte técnico' },
-    { text: 'La implementación incluye puesta a punto del sistema, migraciones, videos explicativos y 10 capacitaciones de hasta 1 hora de duración por semana durante el primer mes sumado a 2 meses de seguimiento con reuniones más cortas para dudas puntuales.' },
-    { text: 'Primero se hará una reunión de "Kick Off" con el implementador para planificar en conjunto cómo será la incorporación del sistema al local y al equipo de trabajo.' },
-    { bullet: 'Prioridad ALTA para Sugerencias' },
-    { bullet: 'Actualizaciones de funcionalidades de forma semanal' },
-    { bullet: 'Acceso a la Comunidad Boxer y sus capacitaciones' },
-    { bullet: 'Cantidad de proveedores con imágenes de forma ILIMITADA' },
-    { text: 'Cromosol, Expoyer, BBA, A B C, DM Compras, Taranto, Autocor, Zerbini, Dercli, Arcore, Autopartes Juniors' },
-    { bold: 'Funcionalidad Artículo Padre / Agrupación de Artículos' }
-  ]
-};
-
-const GARANTIA_EXITO = {
-  titulo: 'Garantía de Éxito',
-  texto: 'El cliente puede pedir la total devolución de dinero dentro de los primeros 60 días de uso con la condición de que el mismo asista a las primeras 4 capacitaciones dentro de ese período de tiempo.'
+// ===== Parseo de contenido PDF configurable =====
+// Sintaxis simple editable desde Configuración:
+//   **texto**  -> bloque en negrita (color acento)
+//   - texto    -> viñeta
+//   texto      -> párrafo normal
+const parseContenidoPdf = (text) => {
+  if (!text) return [];
+  return text.split('\n').map(line => line.trim()).filter(Boolean).map(line => {
+    const boldMatch = line.match(/^\*\*(.+)\*\*$/);
+    if (boldMatch) return { bold: boldMatch[1] };
+    if (line.startsWith('- ')) return { bullet: line.slice(2).trim() };
+    return { text: line };
+  });
 };
 
 // Render rich description blocks
@@ -352,7 +329,7 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
 };
 
 // ===== Build one PDF document for a single plan group =====
-const buildDocForPlanGroup = (planNombre, groupCots, { cliente, numero, cotizacionDolar }, headerData) => {
+const buildDocForPlanGroup = (planNombre, groupCots, { cliente, numero, cotizacionDolar, garantia, validezDias, planesConfig }, headerData) => {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -361,7 +338,8 @@ const buildDocForPlanGroup = (planNombre, groupCots, { cliente, numero, cotizaci
   const rightX = pageWidth - margin;
   const cotiz = cotizacionDolar || 1200;
   const fecha = new Date().toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  const fechaVencimiento = new Date(Date.now() + 30 * 86400000).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const dias = validezDias != null ? validezDias : 30;
+  const fechaVencimiento = new Date(Date.now() + dias * 86400000).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   let y = 0;
 
   // ===== HEADER IMAGE =====
@@ -431,10 +409,11 @@ const buildDocForPlanGroup = (planNombre, groupCots, { cliente, numero, cotizaci
   drawLine(doc, margin, y, rightX);
   y += 6;
 
-  // ===== PLAN DESCRIPTION (una sola vez por PDF) =====
-  const planKey = planNombre.toLowerCase().replace(/plan\s*/i, '').trim();
-  const descBlocks = PLAN_DESCRIPTIONS[planKey];
-  if (descBlocks) {
+  // ===== PLAN DESCRIPTION (una sola vez por PDF, configurable desde Configuración) =====
+  const planConfigMatch = (planesConfig || []).find(p => p.nombre === planNombre);
+  const contenidoPdf = groupCots[0]?.plan?.contenidoPdf || planConfigMatch?.contenidoPdf || '';
+  const descBlocks = parseContenidoPdf(contenidoPdf);
+  if (descBlocks.length > 0) {
     y = renderDescriptionBlocks(doc, descBlocks, margin, contentW, y);
     y += 4;
     drawLine(doc, margin, y, rightX);
@@ -446,26 +425,29 @@ const buildDocForPlanGroup = (planNombre, groupCots, { cliente, numero, cotizaci
     y = renderCotizacion(doc, cot, idx, margin, contentW, pageWidth, cotiz, y);
   });
 
-  // ===== GARANTÍA DE ÉXITO =====
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7);
-  const garantiaLines = doc.splitTextToSize(GARANTIA_EXITO.texto, contentW - 8);
-  const boxH = 10 + garantiaLines.length * 3.2 + 4;
-  y = checkPage(doc, y, boxH + 5);
-  doc.setFillColor(240, 249, 240);
-  doc.roundedRect(margin, y, contentW, boxH, 1.5, 1.5, 'F');
-  doc.setDrawColor(76, 175, 80);
-  doc.setLineWidth(0.4);
-  doc.roundedRect(margin, y, contentW, boxH, 1.5, 1.5, 'S');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(46, 125, 50);
-  doc.text(GARANTIA_EXITO.titulo, margin + 4, y + 5.5);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7);
-  doc.setTextColor(...GRAY);
-  doc.text(garantiaLines, margin + 4, y + 10);
-  y += boxH + 4;
+  // ===== GARANTÍA DE ÉXITO (configurable) =====
+  const garantiaData = garantia || { titulo: 'Garantía de Éxito', texto: '' };
+  if (garantiaData.texto) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    const garantiaLines = doc.splitTextToSize(garantiaData.texto, contentW - 8);
+    const boxH = 10 + garantiaLines.length * 3.2 + 4;
+    y = checkPage(doc, y, boxH + 5);
+    doc.setFillColor(240, 249, 240);
+    doc.roundedRect(margin, y, contentW, boxH, 1.5, 1.5, 'F');
+    doc.setDrawColor(76, 175, 80);
+    doc.setLineWidth(0.4);
+    doc.roundedRect(margin, y, contentW, boxH, 1.5, 1.5, 'S');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(46, 125, 50);
+    doc.text(garantiaData.titulo || 'Garantía de Éxito', margin + 4, y + 5.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(...GRAY);
+    doc.text(garantiaLines, margin + 4, y + 10);
+    y += boxH + 4;
+  }
 
   // ===== VALIDEZ =====
   y = checkPage(doc, y, 20);
@@ -514,7 +496,7 @@ const buildDocForPlanGroup = (planNombre, groupCots, { cliente, numero, cotizaci
 };
 
 // ===== Main build: agrupa cotizaciones por plan y genera un PDF por grupo =====
-export const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, metodosPago, cliente, calculos, empresa, numero, cotizacionDolar, cotizaciones }) => {
+export const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, metodosPago, cliente, calculos, empresa, numero, cotizacionDolar, cotizaciones, garantia, validezDias, planesConfig }) => {
   const allMetodosPago = metodosPago && metodosPago.length > 0 ? metodosPago : (metodoPago ? [metodoPago] : []);
 
   // Build flat list of all cotizaciones
@@ -560,7 +542,7 @@ export const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPa
   const headerData = await loadHeaderImage();
 
   // Build one PDF per plan group
-  const sharedData = { cliente, numero, cotizacionDolar };
+  const sharedData = { cliente, numero, cotizacionDolar, garantia, validezDias, planesConfig };
   const results = planOrder.map(planNombre =>
     buildDocForPlanGroup(planNombre, planGroups.get(planNombre), sharedData, headerData)
   );
@@ -568,10 +550,10 @@ export const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPa
   return results;
 };
 
-// Descargar PDF(s) — one per plan group, triggered via anchor click
-export const generarPDF = async (data) => {
-  const results = await buildPDF(data);
-  results.forEach(({ doc, fileName }) => {
+// Descarga secuencial de múltiples PDFs, espaciando los clicks para evitar que el
+// navegador bloquee descargas múltiples disparadas sin interacción del usuario (típico en mobile).
+const descargarPDFsSecuencial = async (results) => {
+  for (const { doc, fileName } of results) {
     const blob = doc.output('blob');
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -581,12 +563,44 @@ export const generarPDF = async (data) => {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 3000);
-  });
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise(resolve => setTimeout(resolve, 400));
+  }
+};
+
+// Descargar PDF(s) — uno por grupo de plan, disparado vía anchor click
+export const generarPDF = async (data) => {
+  const results = await buildPDF(data);
+  await descargarPDFsSecuencial(results);
 };
 
 // Obtener blob(s) del PDF para compartir via WhatsApp / Email
 export const generarPDFBlob = async (data) => {
   const results = await buildPDF(data);
   return results.map(({ doc, fileName }) => ({ blob: doc.output('blob'), fileName }));
+};
+
+// Compartir PDF(s) usando la Web Share API (nativo en mobile) cuando esté disponible.
+// Esto evita: 1) que solo se envíe 1 PDF cuando hay varias cotizaciones, y
+//             2) que se muestre un link "blob:" interno al cliente en vez del archivo real.
+// Si el navegador no soporta compartir archivos (ej. desktop), hace fallback a descarga + apertura de WhatsApp/mailto con el texto.
+export const compartirPDFs = async (data, { mensajeTexto, tituloShare } = {}) => {
+  const results = await buildPDF(data);
+
+  if (typeof navigator !== 'undefined' && navigator.canShare) {
+    try {
+      const files = results.map(({ doc, fileName }) => new File([doc.output('blob')], fileName, { type: 'application/pdf' }));
+      if (navigator.canShare({ files })) {
+        await navigator.share({ files, title: tituloShare || 'Presupuesto', text: mensajeTexto || '' });
+        return { shared: true };
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return { shared: false, cancelled: true };
+      // Si falla el share nativo, caemos al fallback de descarga
+    }
+  }
+
+  await descargarPDFsSecuencial(results);
+  return { shared: false };
 };

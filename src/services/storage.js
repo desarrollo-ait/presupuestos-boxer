@@ -19,6 +19,7 @@ const DEFAULT_CONFIG = {
     {
       id: 1, nombre: 'Plan Común', precioLista: 150, color: '#42A5F5', activo: true,
       descripcion: 'Ideal para emprendedores y pequeños negocios (5 o 10 listas de precios)',
+      contenidoPdf: '**Servicio Básico de Soporte Técnico por Whatsapp e Implementación**\nLa implementación incluye puesta a punto del sistema, migraciones, videos explicativos y capacitaciones de 30 min por semana durante el primer mes.',
       proveedoresOpciones: [
         { listas: 5, nombre: 'Proveedores - 5 listas', mensual: 23, trimestral: 68, semestral: 135, anual: 270 },
         { listas: 10, nombre: 'Proveedores - 10 listas', mensual: 45, trimestral: 135, semestral: 270, anual: 540 }
@@ -41,6 +42,7 @@ const DEFAULT_CONFIG = {
     {
       id: 2, nombre: 'Plan Super', precioLista: 250, color: '#66BB6A', activo: true,
       descripcion: 'Para negocios en crecimiento (20, 30 o 40 listas de precios)',
+      contenidoPdf: '**Servicios Super**\n**Servicio Avanzado de Implementación (Capacitaciones y puesta a punto del sistema) y Soporte técnico por Whatsapp**\nLa implementación incluye puesta a punto del sistema, migraciones, videos explicativos y capacitaciones (de 4 a 6 capacitaciones) de 1 hora por semana durante los primeros 2 meses.\n**Funcionalidad Artículo Padre / Agrupación de Artículos**\nCon esta nueva funcionalidad el sistema te permite vincular artículos y asociarles códigos de tus listas de precios que te faciliten tanto la venta como la comparativa de precios.\n- Prioridad MEDIA para Sugerencias\n- Servidores en EEUU\n- Cantidad de proveedores con imágenes de forma ILIMITADA\nCromosol, Expoyer, BBA, A B C, DM Compras, Taranto, Autocor, Zerbini, Dercli, Arcore, Autopartes Juniors\n- Actualizaciones de funcionalidades de forma semanal\n- Posibilidad de tener diferentes márgenes de descuento y de recargo para Listas de Precios',
       proveedoresOpciones: [
         { listas: 20, nombre: 'Proveedores - 20 listas', mensual: 38, trimestral: 113, semestral: 225, anual: 450 },
         { listas: 30, nombre: 'Proveedores - 30 listas', mensual: 56, trimestral: 169, semestral: 338, anual: 675 },
@@ -68,6 +70,7 @@ const DEFAULT_CONFIG = {
     {
       id: 3, nombre: 'Plan Premium', precioLista: 400, color: '#FFA726', activo: true,
       descripcion: 'Para empresas con operaciones avanzadas (40, 60, 80 o 100 listas de precios)',
+      contenidoPdf: '**Servicios Premium**\n**Servicio Premium de Implementación (Capacitaciones y puesta a punto del sistema) y Soporte técnico**\nLa implementación incluye puesta a punto del sistema, migraciones, videos explicativos y 10 capacitaciones de hasta 1 hora de duración por semana durante el primer mes sumado a 2 meses de seguimiento con reuniones más cortas para dudas puntuales.\nPrimero se hará una reunión de "Kick Off" con el implementador para planificar en conjunto cómo será la incorporación del sistema al local y al equipo de trabajo.\n- Prioridad ALTA para Sugerencias\n- Actualizaciones de funcionalidades de forma semanal\n- Acceso a la Comunidad Boxer y sus capacitaciones\n- Cantidad de proveedores con imágenes de forma ILIMITADA\nCromosol, Expoyer, BBA, A B C, DM Compras, Taranto, Autocor, Zerbini, Dercli, Arcore, Autopartes Juniors\n**Funcionalidad Artículo Padre / Agrupación de Artículos**',
       proveedoresOpciones: [
         { listas: 40, nombre: 'Proveedores - 40 listas', mensual: 75, trimestral: 225, semestral: 450, anual: 900 },
         { listas: 60, nombre: 'Proveedores - 60 listas', mensual: 108, trimestral: 324, semestral: 648, anual: 1296 },
@@ -152,7 +155,12 @@ const DEFAULT_CONFIG = {
     anual: 15
   },
   cotizacionDolar: 1200,
-  empresa: { nombre: 'Boxer Gestión', cuit: '', direccion: '', telefono: '', email: '', logo: '' }
+  empresa: { nombre: 'Boxer Gestión', cuit: '', direccion: '', telefono: '', email: '', logo: '' },
+  garantia: {
+    titulo: 'Garantía de Éxito',
+    texto: 'El cliente puede pedir la total devolución de dinero dentro de los primeros 60 días de uso con la condición de que el mismo asista a las primeras 4 capacitaciones dentro de ese período de tiempo.'
+  },
+  validezDias: 30
 };
 
 // =============== LOCAL HELPERS ===============
@@ -169,7 +177,9 @@ const getLocalConfig = () => {
         return {
           ...DEFAULT_CONFIG, ...parsed,
           metodosPago: parsed.metodosPago || DEFAULT_CONFIG.metodosPago,
-          empresa: { ...DEFAULT_CONFIG.empresa, ...(parsed.empresa || {}) }
+          empresa: { ...DEFAULT_CONFIG.empresa, ...(parsed.empresa || {}) },
+          garantia: { ...DEFAULT_CONFIG.garantia, ...(parsed.garantia || {}) },
+          validezDias: parsed.validezDias != null ? parsed.validezDias : DEFAULT_CONFIG.validezDias
         };
       }
     }
@@ -215,6 +225,7 @@ const mapProvOpcionFromDB = (o) => ({
 
 const mapPlanFromDB = (p, modulos, provOpciones) => ({
   id: p.id, nombre: p.nombre, descripcion: p.descripcion || '',
+  contenidoPdf: p.contenido_pdf || '',
   precioLista: parseFloat(p.precio_lista || 0),
   color: p.color, activo: p.activo, orden: p.orden,
   modulos: (modulos || []).sort((a, b) => (a._orden || 0) - (b._orden || 0)),
@@ -285,11 +296,16 @@ export const getConfig = async () => {
       descuentos: (descuentosRes.data || []).map(d => ({ id: d.id, nombre: d.nombre, porcentaje: parseFloat(d.porcentaje), activo: d.activo })),
       descuentosPlazo: empresaData.descuentos_plazo || DEFAULT_CONFIG.descuentosPlazo,
       cotizacionDolar: parseFloat(empresaData.cotizacion_dolar || 1200),
-      empresa: { nombre: empresaData.nombre || '', cuit: empresaData.cuit || '', direccion: empresaData.direccion || '', telefono: empresaData.telefono || '', email: empresaData.email || '', logo: empresaData.logo || '' }
+      empresa: { nombre: empresaData.nombre || '', cuit: empresaData.cuit || '', direccion: empresaData.direccion || '', telefono: empresaData.telefono || '', email: empresaData.email || '', logo: empresaData.logo || '' },
+      garantia: {
+        titulo: empresaData.garantia_titulo || DEFAULT_CONFIG.garantia.titulo,
+        texto: empresaData.garantia_texto || DEFAULT_CONFIG.garantia.texto
+      },
+      validezDias: empresaData.validez_dias != null ? empresaData.validez_dias : DEFAULT_CONFIG.validezDias
     };
   } catch (e) {
     console.error('Error al obtener config:', e);
-    return { planes: [], adicionales: [], metodosPago: [], descuentos: [], descuentosPlazo: DEFAULT_CONFIG.descuentosPlazo, empresa: DEFAULT_CONFIG.empresa, cotizacionDolar: 1200 };
+    return { planes: [], adicionales: [], metodosPago: [], descuentos: [], descuentosPlazo: DEFAULT_CONFIG.descuentosPlazo, empresa: DEFAULT_CONFIG.empresa, cotizacionDolar: 1200, garantia: DEFAULT_CONFIG.garantia, validezDias: DEFAULT_CONFIG.validezDias };
   }
 };
 
@@ -336,7 +352,7 @@ export const savePlan = async (plan) => {
     return saveLocalConfig(config);
   }
   try {
-    const dbPlan = { nombre: plan.nombre, descripcion: plan.descripcion || '', precio_lista: plan.precioLista || 0, color: plan.color, activo: plan.activo, orden: plan.orden || 0 };
+    const dbPlan = { nombre: plan.nombre, descripcion: plan.descripcion || '', contenido_pdf: plan.contenidoPdf || '', precio_lista: plan.precioLista || 0, color: plan.color, activo: plan.activo, orden: plan.orden || 0 };
     let planId = plan.id;
     if (planId) {
       const { error } = await supabase.from('planes').update(dbPlan).eq('id', planId);
@@ -551,6 +567,31 @@ export const saveEmpresa = async (empresa) => {
     if (error) return { success: false, error: error.message };
   }
   return { success: true };
+};
+
+export const saveGarantiaYValidez = async ({ garantia, validezDias }) => {
+  if (!isSupabaseConfigured) {
+    const config = getLocalConfig();
+    if (garantia) config.garantia = garantia;
+    if (validezDias != null) config.validezDias = validezDias;
+    return saveLocalConfig(config);
+  }
+  try {
+    const dbData = {};
+    if (garantia) { dbData.garantia_titulo = garantia.titulo || ''; dbData.garantia_texto = garantia.texto || ''; }
+    if (validezDias != null) dbData.validez_dias = validezDias;
+    const { data: existing } = await supabase.from('empresa').select('id').limit(1).maybeSingle();
+    if (existing) {
+      const { error } = await supabase.from('empresa').update(dbData).eq('id', existing.id);
+      if (error) return { success: false, error: error.message };
+    } else {
+      const { error } = await supabase.from('empresa').insert(dbData);
+      if (error) return { success: false, error: error.message };
+    }
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
 };
 
 // =============== PRESUPUESTOS ===============

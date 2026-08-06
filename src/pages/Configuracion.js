@@ -17,8 +17,9 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
+import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import {
-  getConfig, saveDescuento, deleteDescuento, savePlan, formatCurrency, saveMetodoPago, deleteMetodoPago, saveDescuentosPlazo
+  getConfig, saveDescuento, deleteDescuento, savePlan, formatCurrency, saveMetodoPago, deleteMetodoPago, saveDescuentosPlazo, saveGarantiaYValidez
 } from '../services/storage';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -43,12 +44,24 @@ const Configuracion = ({ onMenuToggle }) => {
 
   const defaultPeriodos = { mensual: { disponible: true, porcentaje: 0 }, trimestral: { disponible: true, porcentaje: 0 }, semestral: { disponible: true, porcentaje: 0 }, anual: { disponible: true, porcentaje: 0 } };
 
+  const [garantiaForm, setGarantiaForm] = useState({ titulo: '', texto: '' });
+  const [validezDiasForm, setValidezDiasForm] = useState(30);
+
   const cargarDatos = async () => {
     const cfg = await getConfig();
     setConfig(cfg);
+    setGarantiaForm(cfg.garantia || { titulo: '', texto: '' });
+    setValidezDiasForm(cfg.validezDias != null ? cfg.validezDias : 30);
   };
 
   useEffect(() => { cargarDatos(); }, []);
+
+  const handleGuardarGarantia = async () => {
+    const result = await saveGarantiaYValidez({ garantia: garantiaForm, validezDias: parseInt(validezDiasForm) || 30 });
+    if (!result.success) { setError('Error al guardar: ' + result.error); return; }
+    await cargarDatos();
+    showSuccess();
+  };
 
   const showSuccess = () => { setGuardado(true); setTimeout(() => setGuardado(false), 3000); };
 
@@ -142,6 +155,7 @@ const Configuracion = ({ onMenuToggle }) => {
             <Tab icon={<CategoryIcon />} iconPosition="start" label={`Planes (${config.planes.length})`} />
             <Tab icon={<PaymentIcon />} iconPosition="start" label={`Métodos de Pago (${metodosPago.length})`} />
             <Tab icon={<DiscountIcon />} iconPosition="start" label={`Descuentos (${config.descuentos.length})`} />
+            <Tab icon={<PictureAsPdfIcon />} iconPosition="start" label="PDF / Empresa" />
           </Tabs>
         </Paper>
 
@@ -380,6 +394,53 @@ const Configuracion = ({ onMenuToggle }) => {
           </>
         )}
 
+        {/* ===== TAB 3: PDF / EMPRESA ===== */}
+        {tab === 3 && (
+          <>
+            <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>Contenido de los PDF</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              El detalle de servicios de cada plan se edita desde "Ver detalle completo" en la pestaña Planes.
+              Acá se configura la Garantía de Éxito y la validez de la cotización, que aparecen en todos los PDF.
+            </Typography>
+
+            <Paper sx={{ p: 3, mb: 3 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 2 }}>Garantía de Éxito</Typography>
+              <Grid container spacing={2}>
+                <Grid item xs={12}>
+                  <TextField
+                    fullWidth label="Título" value={garantiaForm.titulo}
+                    onChange={e => setGarantiaForm({ ...garantiaForm, titulo: e.target.value })}
+                    disabled={!isAdmin}
+                  />
+                </Grid>
+                <Grid item xs={12}>
+                  <TextField
+                    fullWidth multiline rows={3} label="Texto"
+                    value={garantiaForm.texto}
+                    onChange={e => setGarantiaForm({ ...garantiaForm, texto: e.target.value })}
+                    disabled={!isAdmin}
+                  />
+                </Grid>
+              </Grid>
+            </Paper>
+
+            <Paper sx={{ p: 3, mb: 3 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 2 }}>Validez de la Cotización</Typography>
+              <TextField
+                type="number" label="Días de validez" value={validezDiasForm}
+                onChange={e => setValidezDiasForm(e.target.value)}
+                disabled={!isAdmin}
+                sx={{ width: 200 }}
+                InputProps={{ endAdornment: <InputAdornment position="end">días</InputAdornment> }}
+              />
+            </Paper>
+
+            {isAdmin && (
+              <Button variant="contained" onClick={handleGuardarGarantia}>Guardar cambios</Button>
+            )}
+          </>
+        )}
+
       </Container>
 
       {/* ===== DIALOG: DETALLE/EDITAR PLAN ===== */}
@@ -394,6 +455,28 @@ const Configuracion = ({ onMenuToggle }) => {
             </DialogTitle>
             <DialogContent>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{planDetalle.descripcion}</Typography>
+
+              <Box sx={{ mb: 3 }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>Contenido para el PDF</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                  Se muestra al inicio del PDF de este plan. Usá **texto** para negrita y "- texto" para viñetas, una línea por bloque.
+                </Typography>
+                {isAdmin ? (
+                  <TextField
+                    fullWidth multiline rows={6} value={planDetalle.contenidoPdf || ''}
+                    onChange={e => setPlanDetalle({ ...planDetalle, contenidoPdf: e.target.value })}
+                    placeholder={'**Título en negrita**\nTexto normal de descripción.\n- Viñeta 1\n- Viñeta 2'}
+                  />
+                ) : (
+                  <Paper variant="outlined" sx={{ p: 1.5, bgcolor: '#fafafa' }}>
+                    <Typography variant="body2" sx={{ whiteSpace: 'pre-line', fontSize: '0.8rem' }}>
+                      {planDetalle.contenidoPdf || 'Sin contenido configurado'}
+                    </Typography>
+                  </Paper>
+                )}
+              </Box>
+
+              <Divider sx={{ mb: 2 }} />
               <TableContainer>
                 <Table size="small">
                   <TableHead>

@@ -319,3 +319,13 @@ CREATE TRIGGER tr_metodos BEFORE UPDATE ON metodos_pago FOR EACH ROW EXECUTE FUN
 CREATE TRIGGER tr_descuentos BEFORE UPDATE ON descuentos FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 CREATE TRIGGER tr_empresa BEFORE UPDATE ON empresa FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 CREATE TRIGGER tr_presupuestos BEFORE UPDATE ON presupuestos FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+-- =============================================
+-- MIGRACIÓN: Contenido de PDF configurable
+-- (Ejecutar en Supabase SQL Editor si la tabla ya existía)
+-- =============================================
+
+ALTER TABLE planes ADD COLUMN IF NOT EXISTS contenido_pdf TEXT DEFAULT '';
+ALTER TABLE empresa ADD COLUMN IF NOT EXISTS garantia_titulo TEXT DEFAULT 'Garantía de Éxito';
+ALTER TABLE empresa ADD COLUMN IF NOT EXISTS garantia_texto TEXT DEFAULT 'El cliente puede pedir la total devolución de dinero dentro de los primeros 60 días de uso con la condición de que el mismo asista a las primeras 4 capacitaciones dentro de ese período de tiempo.';
+ALTER TABLE empresa ADD COLUMN IF NOT EXISTS validez_dias INT DEFAULT 30;
