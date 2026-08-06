@@ -329,3 +329,37 @@ ALTER TABLE planes ADD COLUMN IF NOT EXISTS contenido_pdf TEXT DEFAULT '';
 ALTER TABLE empresa ADD COLUMN IF NOT EXISTS garantia_titulo TEXT DEFAULT 'Garantía de Éxito';
 ALTER TABLE empresa ADD COLUMN IF NOT EXISTS garantia_texto TEXT DEFAULT 'El cliente puede pedir la total devolución de dinero dentro de los primeros 60 días de uso con la condición de que el mismo asista a las primeras 4 capacitaciones dentro de ese período de tiempo.';
 ALTER TABLE empresa ADD COLUMN IF NOT EXISTS validez_dias INT DEFAULT 30;
+
+-- =============================================
+-- BACKFILL: cargar el contenido de PDF que estaba hardcodeado
+-- en el código, para los planes ya existentes (solo si aún están vacíos)
+-- =============================================
+
+UPDATE planes SET contenido_pdf = '**Servicio Básico de Soporte Técnico por Whatsapp e Implementación**
+La implementación incluye puesta a punto del sistema, migraciones, videos explicativos y capacitaciones de 30 min por semana durante el primer mes.'
+WHERE nombre = 'Plan Común' AND (contenido_pdf IS NULL OR contenido_pdf = '');
+
+UPDATE planes SET contenido_pdf = '**Servicios Super**
+**Servicio Avanzado de Implementación (Capacitaciones y puesta a punto del sistema) y Soporte técnico por Whatsapp**
+La implementación incluye puesta a punto del sistema, migraciones, videos explicativos y capacitaciones (de 4 a 6 capacitaciones) de 1 hora por semana durante los primeros 2 meses.
+**Funcionalidad Artículo Padre / Agrupación de Artículos**
+Con esta nueva funcionalidad el sistema te permite vincular artículos y asociarles códigos de tus listas de precios que te faciliten tanto la venta como la comparativa de precios.
+- Prioridad MEDIA para Sugerencias
+- Servidores en EEUU
+- Cantidad de proveedores con imágenes de forma ILIMITADA
+Cromosol, Expoyer, BBA, A B C, DM Compras, Taranto, Autocor, Zerbini, Dercli, Arcore, Autopartes Juniors
+- Actualizaciones de funcionalidades de forma semanal
+- Posibilidad de tener diferentes márgenes de descuento y de recargo para Listas de Precios'
+WHERE nombre = 'Plan Super' AND (contenido_pdf IS NULL OR contenido_pdf = '');
+
+UPDATE planes SET contenido_pdf = '**Servicios Premium**
+**Servicio Premium de Implementación (Capacitaciones y puesta a punto del sistema) y Soporte técnico**
+La implementación incluye puesta a punto del sistema, migraciones, videos explicativos y 10 capacitaciones de hasta 1 hora de duración por semana durante el primer mes sumado a 2 meses de seguimiento con reuniones más cortas para dudas puntuales.
+Primero se hará una reunión de "Kick Off" con el implementador para planificar en conjunto cómo será la incorporación del sistema al local y al equipo de trabajo.
+- Prioridad ALTA para Sugerencias
+- Actualizaciones de funcionalidades de forma semanal
+- Acceso a la Comunidad Boxer y sus capacitaciones
+- Cantidad de proveedores con imágenes de forma ILIMITADA
+Cromosol, Expoyer, BBA, A B C, DM Compras, Taranto, Autocor, Zerbini, Dercli, Arcore, Autopartes Juniors
+**Funcionalidad Artículo Padre / Agrupación de Artículos**'
+WHERE nombre = 'Plan Premium' AND (contenido_pdf IS NULL OR contenido_pdf = '');
