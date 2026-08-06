@@ -66,6 +66,8 @@ CREATE TABLE IF NOT EXISTS metodos_pago (
   nombre TEXT NOT NULL,
   activo BOOLEAN DEFAULT true,
   cuotas INT DEFAULT 0,
+  moneda TEXT DEFAULT 'ARS' CHECK (moneda IN ('ARS', 'USD')),
+  con_iva BOOLEAN DEFAULT true,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -375,3 +377,15 @@ ALTER TABLE metodos_pago ADD COLUMN IF NOT EXISTS cuotas INT DEFAULT 0;
 UPDATE metodos_pago
 SET cuotas = COALESCE((regexp_match(nombre, '(\d+)\s*cuota'))[1]::int, 0)
 WHERE cuotas IS NULL OR cuotas = 0;
+
+-- =============================================
+-- MIGRACIÓN: Moneda (ARS/USD) e IVA configurables por método de pago
+-- =============================================
+
+ALTER TABLE metodos_pago ADD COLUMN IF NOT EXISTS moneda TEXT DEFAULT 'ARS';
+ALTER TABLE metodos_pago ADD COLUMN IF NOT EXISTS con_iva BOOLEAN DEFAULT true;
+
+-- Backfill: los métodos "Stripe" quedan en USD sin IVA (comportamiento previo hardcodeado); el resto ARS con IVA.
+UPDATE metodos_pago SET moneda = 'USD', con_iva = false WHERE nombre ILIKE '%stripe%';
+UPDATE metodos_pago SET moneda = 'ARS' WHERE moneda IS NULL;
+UPDATE metodos_pago SET con_iva = true WHERE con_iva IS NULL AND nombre NOT ILIKE '%stripe%';

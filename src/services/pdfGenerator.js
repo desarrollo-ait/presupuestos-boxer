@@ -5,6 +5,7 @@
  */
 
 import jsPDF from 'jspdf';
+import { esMetodoUSD, metodoTieneIva } from './storage';
 
 // ===== Helpers =====
 const fmtARS = (amount, cotiz) => '$ ' + new Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format((amount || 0) * (cotiz || 1));
@@ -229,7 +230,10 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
     metodos.forEach((mp) => {
       y = checkPage(doc, y, 20);
       const totalBase = mp.total || total;
-      const isStripe = /stripe/i.test(mp.nombre);
+      const isUSD = esMetodoUSD(mp);
+      const tieneIva = metodoTieneIva(mp);
+      const ivaSuffix = tieneIva ? ' + IVA' : '';
+      const fmtMonto = (montoUSD) => isUSD ? fmtUSD(montoUSD) : fmtARS(montoUSD, cotiz) + ivaSuffix;
       const pct = mp.porcentaje || 0;
       const cuotasMatch = mp.nombre.match(/(\d+)\s*cuota/i);
       const numCuotas = mp.cuotas != null && mp.cuotas > 0 ? mp.cuotas : (cuotasMatch ? parseInt(cuotasMatch[1]) : 0);
@@ -247,11 +251,7 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8);
         doc.setTextColor(...GRAY);
-        if (isStripe) {
-          doc.text(fmtUSD(total), margin + contentW * 0.30, y + 3);
-        } else {
-          doc.text(fmtARS(total, cotiz) + ' + IVA', margin + contentW * 0.30, y + 3);
-        }
+        doc.text(fmtMonto(total), margin + contentW * 0.30, y + 3);
 
         // Descuento/Recargo
         if (pct !== 0) {
@@ -273,19 +273,14 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8.5);
         doc.setTextColor(...ACCENT);
-        if (isStripe) {
-          doc.text(fmtUSD(totalBase), margin + contentW * 0.72, y + 3);
-        } else {
-          doc.text(fmtARS(totalBase, cotiz) + ' + IVA', margin + contentW * 0.72, y + 3);
-        }
+        doc.text(fmtMonto(totalBase), margin + contentW * 0.72, y + 3);
 
         // Cuota debajo si aplica
         if (numCuotas > 0) {
           doc.setFont('helvetica', 'normal');
           doc.setFontSize(7);
           doc.setTextColor(...GRAY);
-          const cuotaStr = isStripe ? fmtUSD(valorCuota) : fmtARS(valorCuota, cotiz) + ' + IVA';
-          doc.text(`${numCuotas} cuotas de ${cuotaStr}`, margin + contentW * 0.72, y + 8);
+          doc.text(`${numCuotas} cuotas de ${fmtMonto(valorCuota)}`, margin + contentW * 0.72, y + 8);
           y += 5;
         }
       } else {
@@ -293,19 +288,14 @@ const renderCotizacion = (doc, cot, idx, margin, contentW, pageWidth, cotiz, y) 
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8.5);
         doc.setTextColor(...ACCENT);
-        if (isStripe) {
-          doc.text(fmtUSD(totalBase), margin + contentW * 0.48, y + 3);
-        } else {
-          doc.text(fmtARS(totalBase, cotiz) + ' + IVA', margin + contentW * 0.48, y + 3);
-        }
+        doc.text(fmtMonto(totalBase), margin + contentW * 0.48, y + 3);
 
         // Cuota
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(7.5);
         doc.setTextColor(...GRAY);
         if (numCuotas > 0) {
-          const cuotaStr = isStripe ? fmtUSD(valorCuota) : fmtARS(valorCuota, cotiz) + ' + IVA';
-          doc.text(`${numCuotas}x ${cuotaStr}`, margin + contentW * 0.70, y + 3);
+          doc.text(`${numCuotas}x ${fmtMonto(valorCuota)}`, margin + contentW * 0.70, y + 3);
         } else {
           doc.text('\u2014', margin + contentW * 0.70, y + 3);
         }

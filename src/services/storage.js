@@ -99,7 +99,7 @@ const DEFAULT_CONFIG = {
   // Métodos de pago con descuentos/recargos según período
   metodosPago: [
     {
-      id: 1, nombre: 'Contado', activo: true, cuotas: 0,
+      id: 1, nombre: 'Contado', activo: true, cuotas: 0, moneda: 'ARS', conIva: true,
       periodos: {
         mensual: { disponible: true, porcentaje: -15 },
         trimestral: { disponible: true, porcentaje: -15 },
@@ -108,7 +108,7 @@ const DEFAULT_CONFIG = {
       }
     },
     {
-      id: 2, nombre: '3 cuotas tarjeta de crédito', activo: true, cuotas: 3,
+      id: 2, nombre: '3 cuotas tarjeta de crédito', activo: true, cuotas: 3, moneda: 'ARS', conIva: true,
       periodos: {
         mensual: { disponible: false, porcentaje: 0 },
         trimestral: { disponible: true, porcentaje: 0 },
@@ -117,7 +117,7 @@ const DEFAULT_CONFIG = {
       }
     },
     {
-      id: 3, nombre: '3 cuotas echeq', activo: true, cuotas: 3,
+      id: 3, nombre: '3 cuotas echeq', activo: true, cuotas: 3, moneda: 'ARS', conIva: true,
       periodos: {
         mensual: { disponible: false, porcentaje: 0 },
         trimestral: { disponible: true, porcentaje: 0 },
@@ -126,7 +126,7 @@ const DEFAULT_CONFIG = {
       }
     },
     {
-      id: 4, nombre: '6 cuotas echeq', activo: true, cuotas: 6,
+      id: 4, nombre: '6 cuotas echeq', activo: true, cuotas: 6, moneda: 'ARS', conIva: true,
       periodos: {
         mensual: { disponible: false, porcentaje: 0 },
         trimestral: { disponible: false, porcentaje: 0 },
@@ -135,7 +135,7 @@ const DEFAULT_CONFIG = {
       }
     },
     {
-      id: 5, nombre: 'Contado Stripe', activo: true, cuotas: 0,
+      id: 5, nombre: 'Contado Stripe', activo: true, cuotas: 0, moneda: 'USD', conIva: false,
       periodos: {
         mensual: { disponible: false, porcentaje: 0 },
         trimestral: { disponible: false, porcentaje: 0 },
@@ -234,6 +234,7 @@ const mapPlanFromDB = (p, modulos, provOpciones) => ({
 
 const mapMetodoPagoFromDB = (mp, periodos) => ({
   id: mp.id, nombre: mp.nombre, activo: mp.activo, cuotas: mp.cuotas != null ? parseInt(mp.cuotas) : 0,
+  moneda: mp.moneda || 'ARS', conIva: mp.con_iva != null ? mp.con_iva : true,
   periodos: (periodos || []).reduce((acc, p) => {
     acc[p.periodo] = { disponible: p.disponible, porcentaje: parseFloat(p.porcentaje || 0) };
     return acc;
@@ -460,7 +461,7 @@ export const saveMetodoPago = async (metodo) => {
     return saveLocalConfig(config);
   }
   try {
-    const dbData = { nombre: metodo.nombre, activo: metodo.activo !== false, cuotas: metodo.cuotas || 0 };
+    const dbData = { nombre: metodo.nombre, activo: metodo.activo !== false, cuotas: metodo.cuotas || 0, moneda: metodo.moneda || 'ARS', con_iva: metodo.conIva !== false };
     let metodoId = metodo.id;
     if (metodo.id) {
       const { error } = await supabase.from('metodos_pago').update(dbData).eq('id', metodo.id);
@@ -716,6 +717,23 @@ export const formatARS = (amountUSD, cotizacion) => {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0
   }).format(ars);
+};
+
+// esMetodoUSD: determina si un método de pago se cotiza en USD.
+// Prioriza el campo configurable `moneda`, con fallback a detectar "stripe" en el nombre
+// (compatibilidad con métodos guardados antes de que existiera el campo explícito).
+export const esMetodoUSD = (mp) => {
+  if (!mp) return false;
+  if (mp.moneda) return mp.moneda === 'USD';
+  return /stripe/i.test(mp.nombre || '');
+};
+
+// metodoTieneIva: determina si un método de pago debe mostrarse con "+ IVA".
+// Prioriza el campo configurable `conIva`, con fallback: los métodos en USD no llevan IVA por defecto.
+export const metodoTieneIva = (mp) => {
+  if (!mp) return true;
+  if (mp.conIva != null) return mp.conIva;
+  return !esMetodoUSD(mp);
 };
 
 export const saveCotizacion = async (cotizacion, userId, username) => {

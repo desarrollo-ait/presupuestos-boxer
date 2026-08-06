@@ -7,7 +7,8 @@ import {
   Container, Paper, Typography, Box, TextField, Button, Alert,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   Chip, IconButton, Dialog, DialogTitle, DialogContent, DialogActions,
-  Tabs, Tab, Grid, Divider, useMediaQuery, useTheme, InputAdornment, Switch
+  Tabs, Tab, Grid, Divider, useMediaQuery, useTheme, InputAdornment, Switch,
+  Select, MenuItem, FormControl, InputLabel
 } from '@mui/material';
 import CategoryIcon from '@mui/icons-material/Category';
 import PaymentIcon from '@mui/icons-material/Payment';
@@ -40,7 +41,7 @@ const Configuracion = ({ onMenuToggle }) => {
 
   const [metodoDialogOpen, setMetodoDialogOpen] = useState(false);
   const [editandoMetodo, setEditandoMetodo] = useState(null);
-  const [metodoForm, setMetodoForm] = useState({ nombre: '', activo: true, cuotas: 0, periodos: { mensual: { disponible: true, porcentaje: 0 }, trimestral: { disponible: true, porcentaje: 0 }, semestral: { disponible: true, porcentaje: 0 }, anual: { disponible: true, porcentaje: 0 } } });
+  const [metodoForm, setMetodoForm] = useState({ nombre: '', activo: true, cuotas: 0, moneda: 'ARS', conIva: true, periodos: { mensual: { disponible: true, porcentaje: 0 }, trimestral: { disponible: true, porcentaje: 0 }, semestral: { disponible: true, porcentaje: 0 }, anual: { disponible: true, porcentaje: 0 } } });
 
   const defaultPeriodos = { mensual: { disponible: true, porcentaje: 0 }, trimestral: { disponible: true, porcentaje: 0 }, semestral: { disponible: true, porcentaje: 0 }, anual: { disponible: true, porcentaje: 0 } };
 
@@ -107,13 +108,13 @@ const Configuracion = ({ onMenuToggle }) => {
 
   const openEditMetodo = (mp) => {
     setEditandoMetodo(mp);
-    setMetodoForm({ nombre: mp.nombre, activo: mp.activo, cuotas: mp.cuotas || 0, periodos: { ...defaultPeriodos, ...mp.periodos } });
+    setMetodoForm({ nombre: mp.nombre, activo: mp.activo, cuotas: mp.cuotas || 0, moneda: mp.moneda || 'ARS', conIva: mp.conIva !== false, periodos: { ...defaultPeriodos, ...mp.periodos } });
     setMetodoDialogOpen(true);
   };
 
   const openNewMetodo = () => {
     setEditandoMetodo(null);
-    setMetodoForm({ nombre: '', activo: true, cuotas: 0, periodos: { ...defaultPeriodos } });
+    setMetodoForm({ nombre: '', activo: true, cuotas: 0, moneda: 'ARS', conIva: true, periodos: { ...defaultPeriodos } });
     setMetodoDialogOpen(true);
   };
 
@@ -238,6 +239,7 @@ const Configuracion = ({ onMenuToggle }) => {
                   <TableRow>
                     <TableCell sx={{ fontWeight: 600 }}>Método</TableCell>
                     <TableCell sx={{ fontWeight: 600 }} align="center">Cuotas</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }} align="center">Moneda / IVA</TableCell>
                     <TableCell sx={{ fontWeight: 600 }} align="center">Mensual</TableCell>
                     <TableCell sx={{ fontWeight: 600 }} align="center">Trimestral</TableCell>
                     <TableCell sx={{ fontWeight: 600 }} align="center">Semestral</TableCell>
@@ -252,6 +254,12 @@ const Configuracion = ({ onMenuToggle }) => {
                       <TableCell><Typography variant="body2" sx={{ fontWeight: 600 }}>{mp.nombre}</Typography></TableCell>
                       <TableCell align="center">
                         <Chip label={mp.cuotas > 0 ? `${mp.cuotas}x` : 'Contado'} size="small" sx={{ fontSize: '0.7rem' }} />
+                      </TableCell>
+                      <TableCell align="center">
+                        <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'center' }}>
+                          <Chip label={mp.moneda || 'ARS'} size="small" sx={{ fontSize: '0.7rem', bgcolor: mp.moneda === 'USD' ? '#E3F2FD' : '#F5F5F5', color: mp.moneda === 'USD' ? '#1565C0' : '#616161' }} />
+                          <Chip label={mp.conIva !== false ? '+IVA' : 'Sin IVA'} size="small" sx={{ fontSize: '0.7rem', bgcolor: mp.conIva !== false ? '#FFF3E0' : '#F5F5F5', color: mp.conIva !== false ? '#E65100' : '#616161' }} />
+                        </Box>
                       </TableCell>
                       {['mensual', 'trimestral', 'semestral', 'anual'].map(per => {
                         const info = mp.periodos[per];
@@ -690,6 +698,22 @@ const Configuracion = ({ onMenuToggle }) => {
               helperText="0 = pago único (contado). Se usa para dividir el precio neto y mostrar el valor de cada cuota."
               sx={{ width: 260 }}
             />
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>
+              <FormControl size="small" sx={{ width: 140 }}>
+                <InputLabel>Moneda</InputLabel>
+                <Select
+                  label="Moneda" value={metodoForm.moneda}
+                  onChange={e => setMetodoForm({ ...metodoForm, moneda: e.target.value })}
+                >
+                  <MenuItem value="ARS">ARS (Pesos)</MenuItem>
+                  <MenuItem value="USD">USD (Dólares)</MenuItem>
+                </Select>
+              </FormControl>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Switch checked={metodoForm.conIva} onChange={e => setMetodoForm({ ...metodoForm, conIva: e.target.checked })} />
+                <Typography variant="body2">{metodoForm.conIva ? 'Con IVA (+ IVA)' : 'Sin IVA'}</Typography>
+              </Box>
+            </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <Switch checked={metodoForm.activo} onChange={e => setMetodoForm({ ...metodoForm, activo: e.target.checked })} />
               <Typography variant="body2">{metodoForm.activo ? 'Activo' : 'Inactivo'}</Typography>

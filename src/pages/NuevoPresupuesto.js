@@ -25,7 +25,7 @@ import EmailIcon from '@mui/icons-material/Email';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { useAuth } from '../contexts/AuthContext';
-import { getConfig, savePresupuesto, formatARS, formatUSD, saveCotizacion } from '../services/storage';
+import { getConfig, savePresupuesto, formatARS, formatUSD, saveCotizacion, esMetodoUSD, metodoTieneIva } from '../services/storage';
 import { generarPDF, compartirPDFs } from '../services/pdfGenerator';
 
 const PERIODOS = [
@@ -182,8 +182,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
   // Helper: total for a specific payment method on a plan (uses already-discounted total)
   const calcularTotalParaMetodoPlan = (plan, mp) => {
     const calc = getCalculosForPlan(plan);
-    const isStripe = /stripe/i.test(mp.nombre);
-    const base = isStripe ? calc.subtotal : calc.total;
+    const base = esMetodoUSD(mp) ? calc.subtotal : calc.total;
     const pct = mp.periodos[periodo]?.porcentaje || 0;
     return base + base * (pct / 100);
   };
@@ -261,7 +260,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
       if (!mp) return null;
       const pct = mp.periodos[periodo]?.porcentaje || 0;
       const total = calcularTotalParaMetodoPlan(plan, mp);
-      return { id: mp.id, nombre: mp.nombre, porcentaje: pct, total };
+      return { id: mp.id, nombre: mp.nombre, porcentaje: pct, total, cuotas: mp.cuotas || 0, moneda: mp.moneda || 'ARS', conIva: mp.conIva !== false };
     }).filter(Boolean);
   };
 
@@ -404,7 +403,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                   if (!info?.disponible) return <TableCell key={p.key} align="center" sx={{ color: '#ddd', fontSize: '0.68rem' }}>—</TableCell>;
                   const sub = getSubtotalForPlan(plan, p.key);
                   const plazoPct = (config.descuentosPlazo || {})[p.key] || 0;
-                  const isStripeMP = /stripe/i.test(mp.nombre);
+                  const isStripeMP = esMetodoUSD(mp);
                   const base = isStripeMP ? sub : sub - sub * (plazoPct / 100);
                   const pct = info.porcentaje || 0;
                   let finalVal = base + base * (pct / 100);
@@ -661,15 +660,15 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                             </Box>
                           </Box>
                           <Box sx={{ textAlign: 'right' }}>
-                            <Typography variant="body2" sx={{ fontWeight: 700, color: plan.color, fontSize: '0.82rem' }}>{/stripe/i.test(mp.nombre) ? formatUSD(totalConPago) : formatARS(totalConPago, cotizacion) + ' + IVA'}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 700, color: plan.color, fontSize: '0.82rem' }}>{esMetodoUSD(mp) ? formatUSD(totalConPago) : formatARS(totalConPago, cotizacion) + (metodoTieneIva(mp) ? ' + IVA' : '')}</Typography>
                             {getCuotas(mp.nombre) > 0 && (
                               <Typography variant="caption" sx={{ color: '#555', fontSize: '0.68rem', fontWeight: 500 }}>
-                                ({getCuotas(mp.nombre)} cuotas de {/stripe/i.test(mp.nombre) ? formatUSD(totalConPago / getCuotas(mp.nombre)) : formatARS(totalConPago / getCuotas(mp.nombre), cotizacion)})
+                                ({getCuotas(mp.nombre)} cuotas de {esMetodoUSD(mp) ? formatUSD(totalConPago / getCuotas(mp.nombre)) : formatARS(totalConPago / getCuotas(mp.nombre), cotizacion)})
                               </Typography>
                             )}
                             {isContado(mp.nombre) && getMesesPeriodo(periodo) > 0 && (
                               <Typography variant="caption" sx={{ color: '#0066CC', fontSize: '0.68rem', fontWeight: 600 }}>
-                                ({/stripe/i.test(mp.nombre) ? formatUSD(totalConPago / getMesesPeriodo(periodo)) : formatARS(totalConPago / getMesesPeriodo(periodo), cotizacion)}/mes)
+                                ({esMetodoUSD(mp) ? formatUSD(totalConPago / getMesesPeriodo(periodo)) : formatARS(totalConPago / getMesesPeriodo(periodo), cotizacion)}/mes)
                               </Typography>
                             )}
                           </Box>
@@ -827,15 +826,15 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                             {mp.nombre} {mp.porcentaje !== 0 && <span style={{ color: mp.porcentaje < 0 ? '#2E7D32' : '#E65100' }}>({mp.porcentaje > 0 ? '+' : ''}{mp.porcentaje}%)</span>}
                           </Typography>
                           <Box sx={{ textAlign: 'right' }}>
-                            <Typography variant="body2" sx={{ fontWeight: 600, color: '#0066CC' }}>{/stripe/i.test(mp.nombre) ? formatUSD(mp.total) : formatARS(mp.total, cotizacion) + ' + IVA'}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 600, color: '#0066CC' }}>{esMetodoUSD(mp) ? formatUSD(mp.total) : formatARS(mp.total, cotizacion) + (metodoTieneIva(mp) ? ' + IVA' : '')}</Typography>
                             {getCuotas(mp.nombre) > 0 && (
                               <Typography variant="caption" sx={{ color: '#555', fontSize: '0.7rem' }}>
-                                ({getCuotas(mp.nombre)} cuotas de {/stripe/i.test(mp.nombre) ? formatUSD(mp.total / getCuotas(mp.nombre)) : formatARS(mp.total / getCuotas(mp.nombre), cotizacion)})
+                                ({getCuotas(mp.nombre)} cuotas de {esMetodoUSD(mp) ? formatUSD(mp.total / getCuotas(mp.nombre)) : formatARS(mp.total / getCuotas(mp.nombre), cotizacion)})
                               </Typography>
                             )}
                             {isContado(mp.nombre) && getMesesPeriodo(c.periodo) > 0 && (
                               <Typography variant="caption" sx={{ color: '#0066CC', fontSize: '0.7rem', fontWeight: 600 }}>
-                                ({/stripe/i.test(mp.nombre) ? formatUSD(mp.total / getMesesPeriodo(c.periodo)) : formatARS(mp.total / getMesesPeriodo(c.periodo), cotizacion)}/mes)
+                                ({esMetodoUSD(mp) ? formatUSD(mp.total / getMesesPeriodo(c.periodo)) : formatARS(mp.total / getMesesPeriodo(c.periodo), cotizacion)}/mes)
                               </Typography>
                             )}
                           </Box>
