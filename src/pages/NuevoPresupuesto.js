@@ -13,7 +13,8 @@ import {
   InputLabel, Stepper, Step, StepButton, useMediaQuery, useTheme,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   InputAdornment,
-  Badge
+  Badge,
+  Slider
 } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
@@ -119,7 +120,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     config.planes.filter(p => p.activo).forEach(plan => {
       const selected = {};
       plan.modulos.forEach((m, i) => { if (m.habilitadoVenta) selected[i] = true; });
-      states[plan.id] = { modulos: selected, proveedorTierIdx: 0, metodosPagoIds: [], descuentoId: null };
+      states[plan.id] = { modulos: selected, proveedorTierIdx: 0, metodosPagoIds: [], descuentoId: null, metodosPagoOverrides: {} };
     });
     setPlanStates(states);
   }, [config]);
@@ -179,11 +180,20 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     return { subtotal, total, descuentoMonto, descuentoPlazoPct: plazoPct, descuentoPlazoMonto };
   };
 
+  // Helper: obtiene el porcentaje efectivo de un método de pago para un plan,
+  // considerando el override del usuario (slider). Si no hay override, usa el valor configurado.
+  const getOverriddenPct = (planId, mpId, configuredPct) => {
+    const ps = planStates[planId];
+    if (!ps || !ps.metodosPagoOverrides || ps.metodosPagoOverrides[mpId] == null) return configuredPct;
+    return ps.metodosPagoOverrides[mpId];
+  };
+
   // Helper: total for a specific payment method on a plan (uses already-discounted total)
   const calcularTotalParaMetodoPlan = (plan, mp) => {
     const calc = getCalculosForPlan(plan);
     const base = esMetodoUSD(mp) ? calc.subtotal : calc.total;
-    const pct = mp.periodos[periodo]?.porcentaje || 0;
+    const configuredPct = mp.periodos[periodo]?.porcentaje || 0;
+    const pct = getOverriddenPct(plan.id, mp.id, configuredPct);
     return base + base * (pct / 100);
   };
 
@@ -258,7 +268,8 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     return ps.metodosPagoIds.map(id => {
       const mp = (config.metodosPago || []).find(m => m.id === id);
       if (!mp) return null;
-      const pct = mp.periodos[periodo]?.porcentaje || 0;
+      const configuredPct = mp.periodos[periodo]?.porcentaje || 0;
+      const pct = getOverriddenPct(plan.id, mp.id, configuredPct);
       const total = calcularTotalParaMetodoPlan(plan, mp);
       return { id: mp.id, nombre: mp.nombre, porcentaje: pct, total, cuotas: mp.cuotas || 0, moneda: mp.moneda || 'ARS', conIva: mp.conIva !== false };
     }).filter(Boolean);
@@ -405,7 +416,8 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                   const plazoPct = (config.descuentosPlazo || {})[p.key] || 0;
                   const isStripeMP = esMetodoUSD(mp);
                   const base = isStripeMP ? sub : sub - sub * (plazoPct / 100);
-                  const pct = info.porcentaje || 0;
+                  const configuredPct = info.porcentaje || 0;
+                  const pct = p.key === periodo ? getOverriddenPct(plan.id, mp.id, configuredPct) : configuredPct;
                   let finalVal = base + base * (pct / 100);
                   if (ps.descuentoId) {
                     const desc = config.descuentos.find(d => d.id === ps.descuentoId);
@@ -637,25 +649,31 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                 </Typography>
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mb: 1 }}>
                   {metDisponibles.map(mp => {
-                    const pct = mp.periodos[periodo]?.porcentaje || 0;
+                    const configuredPct = mp.periodos[periodo]?.porcentaje || 0;
+                    const effectivePct = getOverriddenPct(plan.id, mp.id, configuredPct);
                     const isSel = ps.metodosPagoIds.includes(mp.id);
                     const totalConPago = calcularTotalParaMetodoPlan(plan, mp);
+                    const hasSlider = configuredPct !== 0;
                     return (
-                      <Paper key={mp.id} onClick={() => {
-                        const newIds = isSel ? ps.metodosPagoIds.filter(id => id !== mp.id) : [...ps.metodosPagoIds, mp.id];
-                        updatePlanState(plan.id, 'metodosPagoIds', newIds);
-                      }} elevation={0}
-                        sx={{ p: 0.8, cursor: 'pointer',
+                      <Paper key={mp.id} elevation={0}
+                        sx={{ p: 0.8,
                           border: isSel ? `2px solid ${plan.color}` : '1px solid #e4e4e7',
                           bgcolor: isSel ? plan.color + '08' : '#fff',
                           transition: 'all 0.15s', '&:hover': { borderColor: plan.color } }}>
-                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
+                          onClick={() => {
+                            const newIds = isSel ? ps.metodosPagoIds.filter(id => id !== mp.id) : [...ps.metodosPagoIds, mp.id];
+                            updatePlanState(plan.id, 'metodosPagoIds', newIds);
+                          }}>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
                             <Checkbox checked={isSel} size="small" sx={{ p: 0.3, '&.Mui-checked': { color: plan.color } }} />
                             <Box>
                               <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.78rem', lineHeight: 1.2 }}>{mp.nombre}</Typography>
-                              {pct !== 0 && <Typography variant="caption" sx={{ color: pct < 0 ? '#2E7D32' : '#E65100', fontWeight: 600, fontSize: '0.68rem' }}>
-                                {pct > 0 ? '+' : ''}{pct}%
+                              {effectivePct !== 0 && <Typography variant="caption" sx={{ color: effectivePct < 0 ? '#2E7D32' : '#E65100', fontWeight: 600, fontSize: '0.68rem' }}>
+                                {effectivePct > 0 ? '+' : ''}{effectivePct}%
+                              </Typography>}
+                              {effectivePct === 0 && configuredPct !== 0 && <Typography variant="caption" sx={{ color: '#999', fontWeight: 500, fontSize: '0.68rem' }}>
+                                0% (máx {configuredPct > 0 ? '+' : ''}{configuredPct}%)
                               </Typography>}
                             </Box>
                           </Box>
@@ -673,6 +691,39 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                             )}
                           </Box>
                         </Box>
+                        {hasSlider && (
+                          <Box sx={{ px: 1.5, pb: 0.5, pt: 0.3 }} onClick={e => e.stopPropagation()}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                              <Typography variant="caption" sx={{ fontSize: '0.62rem', color: '#999', whiteSpace: 'nowrap', minWidth: 12 }}>0%</Typography>
+                              <Slider
+                                size="small"
+                                value={configuredPct < 0 ? Math.abs(effectivePct) : effectivePct}
+                                min={0}
+                                max={Math.abs(configuredPct)}
+                                step={0.1}
+                                onChange={(e, val) => {
+                                  const newPct = configuredPct < 0 ? -val : val;
+                                  setPlanStates(prev => ({
+                                    ...prev,
+                                    [plan.id]: {
+                                      ...prev[plan.id],
+                                      metodosPagoOverrides: { ...(prev[plan.id]?.metodosPagoOverrides || {}), [mp.id]: newPct }
+                                    }
+                                  }));
+                                }}
+                                sx={{
+                                  color: configuredPct < 0 ? '#2E7D32' : '#E65100',
+                                  '& .MuiSlider-thumb': { width: 14, height: 14 },
+                                  '& .MuiSlider-track': { height: 3 },
+                                  '& .MuiSlider-rail': { height: 3 }
+                                }}
+                              />
+                              <Typography variant="caption" sx={{ fontSize: '0.62rem', color: configuredPct < 0 ? '#2E7D32' : '#E65100', whiteSpace: 'nowrap', minWidth: 30, fontWeight: 600 }}>
+                                {configuredPct > 0 ? '+' : ''}{configuredPct}%
+                              </Typography>
+                            </Box>
+                          </Box>
+                        )}
                       </Paper>
                     );
                   })}
