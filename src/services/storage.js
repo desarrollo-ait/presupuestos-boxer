@@ -210,7 +210,7 @@ const saveLocalPresupuestos = (list) => {
 const mapModuloFromDB = (m) => ({
   nombre: m.nombre, ponderacion: parseFloat(m.ponderacion || 0),
   ponderacionSimulada: parseFloat(m.ponderacion_simulada || 0),
-  habilitadoVenta: m.habilitado_venta, esProveedor: m.es_proveedor || false,
+  habilitadoVenta: m.habilitado_venta, tildadoInicial: m.tildado_inicial !== false, esProveedor: m.es_proveedor || false,
   mensual: parseFloat(m.mensual || 0), trimestral: parseFloat(m.trimestral || 0),
   semestral: parseFloat(m.semestral || 0), anual: parseFloat(m.anual || 0),
   _dbId: m.id, _orden: m.orden || 0
@@ -369,10 +369,13 @@ export const savePlan = async (plan) => {
       const mods = plan.modulos.map((m, idx) => ({
         plan_id: planId, nombre: m.nombre, ponderacion: m.ponderacion || 0,
         ponderacion_simulada: m.ponderacionSimulada || 0,
-        habilitado_venta: m.habilitadoVenta, es_proveedor: m.esProveedor || false,
+        habilitado_venta: m.habilitadoVenta, tildado_inicial: m.tildadoInicial !== false, es_proveedor: m.esProveedor || false,
         mensual: m.mensual || 0, trimestral: m.trimestral || 0, semestral: m.semestral || 0, anual: m.anual || 0, orden: idx
       }));
-      const { error: modErr } = await supabase.from('plan_modulos').insert(mods);
+      let { error: modErr } = await supabase.from('plan_modulos').insert(mods);
+      if (modErr && /tildado_inicial/.test(modErr.message)) {
+        ({ error: modErr } = await supabase.from('plan_modulos').insert(mods.map(({ tildado_inicial, ...rest }) => rest)));
+      }
       if (modErr) return { success: false, error: modErr.message };
     }
     // Replace proveedores opciones

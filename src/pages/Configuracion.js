@@ -495,6 +495,7 @@ const Configuracion = ({ onMenuToggle }) => {
                     <TableRow>
                       <TableCell sx={{ fontWeight: 600 }}>Módulo</TableCell>
                       <TableCell sx={{ fontWeight: 600 }} align="center">Venta</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }} align="center">Tildado al iniciar</TableCell>
                       <TableCell sx={{ fontWeight: 600 }} align="right">Mensual</TableCell>
                       <TableCell sx={{ fontWeight: 600 }} align="right">Trimestral</TableCell>
                       <TableCell sx={{ fontWeight: 600 }} align="right">Semestral</TableCell>
@@ -521,6 +522,14 @@ const Configuracion = ({ onMenuToggle }) => {
                               onChange={e => { const m = [...planDetalle.modulos]; m[idx] = { ...m[idx], habilitadoVenta: e.target.checked }; setPlanDetalle({ ...planDetalle, modulos: m }); }} />
                           ) : (
                             mod.habilitadoVenta ? <CheckCircleIcon sx={{ fontSize: 18, color: '#2E7D32' }} /> : <CancelIcon sx={{ fontSize: 18, color: '#e0e0e0' }} />
+                          )}
+                        </TableCell>
+                        <TableCell align="center">
+                          {isAdmin ? (
+                            <Switch checked={!!mod.habilitadoVenta && mod.tildadoInicial !== false} size="small" disabled={!mod.habilitadoVenta}
+                              onChange={e => { const m = [...planDetalle.modulos]; m[idx] = { ...m[idx], tildadoInicial: e.target.checked }; setPlanDetalle({ ...planDetalle, modulos: m }); }} />
+                          ) : (
+                            mod.habilitadoVenta && mod.tildadoInicial !== false ? <CheckCircleIcon sx={{ fontSize: 18, color: '#2E7D32' }} /> : <CancelIcon sx={{ fontSize: 18, color: '#e0e0e0' }} />
                           )}
                         </TableCell>
                         {['mensual', 'trimestral', 'semestral', 'anual'].map(per => (
@@ -555,7 +564,7 @@ const Configuracion = ({ onMenuToggle }) => {
                       </TableRow>
                     ))}
                     <TableRow>
-                      <TableCell colSpan={2} sx={{ fontWeight: 700 }}>Total (habilitados)</TableCell>
+                      <TableCell colSpan={3} sx={{ fontWeight: 700 }}>Total (habilitados)</TableCell>
                       {['mensual', 'trimestral', 'semestral', 'anual'].map(per => (
                         <TableCell key={per} align="right" sx={{ fontWeight: 700, color: planDetalle.color }}>
                           {formatCurrency((planDetalle.modulos || []).filter(m => m.habilitadoVenta).reduce((s, m) => s + (m[per] || 0), 0))}
@@ -571,7 +580,7 @@ const Configuracion = ({ onMenuToggle }) => {
               </TableContainer>
               {isAdmin && (
                 <Button startIcon={<AddIcon />} sx={{ mt: 1 }} onClick={() => {
-                  const newMod = { nombre: 'Nuevo módulo', ponderacion: 10, habilitadoVenta: true, mensual: 0, trimestral: 0, semestral: 0, anual: 0, ponderacionSimulada: 0 };
+                  const newMod = { nombre: 'Nuevo módulo', ponderacion: 10, habilitadoVenta: true, tildadoInicial: true, mensual: 0, trimestral: 0, semestral: 0, anual: 0, ponderacionSimulada: 0 };
                   setPlanDetalle({ ...planDetalle, modulos: [...(planDetalle.modulos || []), newMod] });
                 }}>Agregar módulo</Button>
               )}

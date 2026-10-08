@@ -4,7 +4,7 @@
  * Each plan shown as independent cockpit with its own state
  */
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Container, Box, Typography, Paper, Button, TextField, Grid,
@@ -122,11 +122,30 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
     const states = {};
     config.planes.filter(p => p.activo).forEach(plan => {
       const selected = {};
-      plan.modulos.forEach((m, i) => { if (m.habilitadoVenta) selected[i] = true; });
+      plan.modulos.forEach((m, i) => { if (m.habilitadoVenta && m.tildadoInicial !== false) selected[i] = true; });
       states[plan.id] = { modulos: selected, proveedorTierIdx: 0, metodosPagoIds: [], descuentoId: null, metodosPagoOverrides: {} };
     });
     setPlanStates(states);
   }, [config]);
+
+  // Al cambiar de período la altura de los planes cambia (formas de pago distintas) y la
+  // pantalla saltaba a otro plan. Se guarda la posición del elemento tocado y se restaura.
+  const anclaPeriodo = useRef(null);
+  const cambiarPeriodo = (e, key) => {
+    const el = e.currentTarget;
+    anclaPeriodo.current = { el, top: el.getBoundingClientRect().top };
+    setPeriodo(key);
+  };
+  useLayoutEffect(() => {
+    const a = anclaPeriodo.current;
+    anclaPeriodo.current = null;
+    if (!a || !a.el.isConnected) return;
+    const delta = a.el.getBoundingClientRect().top - a.top;
+    if (!delta) return;
+    let p = a.el.parentElement;
+    while (p && !(p.scrollHeight > p.clientHeight && /(auto|scroll)/.test(getComputedStyle(p).overflowY))) p = p.parentElement;
+    if (p) p.scrollTop += delta; else window.scrollBy(0, delta);
+  }, [periodo]);
 
   // Helper: update a single field in a plan's state
   const updatePlanState = (planId, field, value) => {
@@ -187,7 +206,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
   // considerando el override del usuario (slider). Si no hay override, usa el valor configurado.
   const getOverriddenPct = (planId, mpId, configuredPct) => {
     const ps = planStates[planId];
-    if (!ps || !ps.metodosPagoOverrides || ps.metodosPagoOverrides[mpId] == null) return configuredPct;
+    if (!ps || !ps.metodosPagoOverrides || ps.metodosPagoOverrides[mpId] == null) return 0;
     return ps.metodosPagoOverrides[mpId];
   };
 
@@ -476,7 +495,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
           <Box sx={{ display: 'flex', gap: 0.5 }}>
             {PERIODOS.map(p => (
               <Chip key={p.key} label={isMobile ? p.short : p.label} size="small"
-                onClick={() => setPeriodo(p.key)}
+                onClick={e => cambiarPeriodo(e, p.key)}
                 sx={{ fontWeight: 600, cursor: 'pointer', height: 26,
                   bgcolor: periodo === p.key ? '#18181b' : '#f4f4f5',
                   color: periodo === p.key ? '#fff' : '#71717a',
@@ -532,7 +551,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                           color: periodo === p.key ? plan.color : 'inherit', fontSize: '0.7rem', cursor: 'pointer',
                           borderBottom: periodo === p.key ? `2px solid ${plan.color}` : undefined,
                           whiteSpace: 'nowrap', py: 0.3
-                        }} onClick={() => setPeriodo(p.key)}>
+                        }} onClick={e => cambiarPeriodo(e, p.key)}>
                           {isMobile ? p.short : p.label}
                         </TableCell>
                       ))}
@@ -703,7 +722,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                                 value={configuredPct < 0 ? Math.abs(effectivePct) : effectivePct}
                                 min={0}
                                 max={Math.abs(configuredPct)}
-                                step={0.1}
+                                step={0.5}
                                 onChange={(e, val) => {
                                   const newPct = configuredPct < 0 ? -val : val;
                                   setPlanStates(prev => ({
