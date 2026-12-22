@@ -25,9 +25,11 @@ import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import EmailIcon from '@mui/icons-material/Email';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
+import LinkIcon from '@mui/icons-material/Link';
 import { useAuth } from '../contexts/AuthContext';
 import { getConfig, savePresupuesto, formatARS, formatUSD, saveCotizacion, esMetodoUSD, metodoTieneIva } from '../services/storage';
 import { generarPDF, compartirPDFs } from '../services/pdfGenerator';
+import LinkPDFDialog from '../components/LinkPDFDialog';
 
 const PERIODOS = [
   { key: 'mensual', label: 'Mensual', short: 'Mens.' },
@@ -49,6 +51,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
   const [config, setConfig] = useState(null);
   const [error, setError] = useState(null);
   const [guardado, setGuardado] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
   const [cotizacion, setCotizacion] = useState(user?.cotizacionDolar || 1200);
 
   const [periodo, setPeriodo] = useState('mensual');
@@ -917,6 +920,8 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
                   sx={{ borderColor: '#25D366', color: '#25D366', '&:hover': { borderColor: '#128C7E', bgcolor: '#25D36610' } }}>WhatsApp</Button>
                 <Button fullWidth variant="outlined" startIcon={<EmailIcon />} onClick={handleEnviarEmail}
                   sx={{ borderColor: '#1976d2', color: '#1976d2' }}>Email</Button>
+                <Button fullWidth variant="outlined" startIcon={<LinkIcon />} onClick={() => setLinkOpen(true)}
+                  sx={{ borderColor: '#18181b', color: '#18181b' }}>Link para ver</Button>
               </Box>
             </Grid>
           </Grid>
@@ -925,6 +930,7 @@ const NuevoPresupuesto = ({ onMenuToggle }) => {
           <Alert severity="info">No hay cotizaciones guardadas. Volvé al paso 1 y guardá al menos una cotización.</Alert>
         )}
       </Container>
+      <LinkPDFDialog open={linkOpen} getData={async () => getPDFData()} onClose={() => setLinkOpen(false)} />
     </Box>
   );
 };

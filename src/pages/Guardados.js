@@ -21,8 +21,10 @@ import MenuIcon from '@mui/icons-material/Menu';
 import FilterListIcon from '@mui/icons-material/FilterList';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import EmailIcon from '@mui/icons-material/Email';
+import LinkIcon from '@mui/icons-material/Link';
 import { getPresupuestos, deletePresupuesto, formatARS, getConfig } from '../services/storage';
 import { generarPDF, compartirPDFs } from '../services/pdfGenerator';
+import LinkPDFDialog from '../components/LinkPDFDialog';
 import { useAuth } from '../contexts/AuthContext';
 
 const PERIODO_LABEL = { mensual: 'Mensual', trimestral: 'Trimestral', semestral: 'Semestral', anual: 'Anual' };
@@ -35,6 +37,7 @@ const Guardados = ({ onMenuToggle }) => {
 
   const [presupuestos, setPresupuestos] = useState([]);
   const [dialogDetalle, setDialogDetalle] = useState(null);
+  const [linkPresupuesto, setLinkPresupuesto] = useState(null);
   const [detalleTab, setDetalleTab] = useState(0);
   const [error, setError] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
@@ -269,6 +272,7 @@ const Guardados = ({ onMenuToggle }) => {
                   <Button size="small" startIcon={<PictureAsPdfIcon />} onClick={() => handleDescargarPDF(p)}>PDF</Button>
                   <IconButton size="small" onClick={() => handleWhatsApp(p)} sx={{ color: '#25D366' }}><WhatsAppIcon fontSize="small" /></IconButton>
                   <IconButton size="small" onClick={() => handleEmail(p)} sx={{ color: '#1976d2' }}><EmailIcon fontSize="small" /></IconButton>
+                  <IconButton size="small" onClick={() => setLinkPresupuesto(p)} title="Link para ver"><LinkIcon fontSize="small" /></IconButton>
                   <Button size="small" color="error" startIcon={<DeleteIcon />} onClick={() => handleEliminar(p.id)} sx={{ ml: 'auto' }}>Eliminar</Button>
                 </CardActions>
               </Card>
@@ -317,6 +321,7 @@ const Guardados = ({ onMenuToggle }) => {
                       <IconButton size="small" onClick={() => handleDescargarPDF(p)} title="PDF"><PictureAsPdfIcon fontSize="small" /></IconButton>
                       <IconButton size="small" onClick={() => handleWhatsApp(p)} title="WhatsApp" sx={{ color: '#25D366' }}><WhatsAppIcon fontSize="small" /></IconButton>
                       <IconButton size="small" onClick={() => handleEmail(p)} title="Email" sx={{ color: '#1976d2' }}><EmailIcon fontSize="small" /></IconButton>
+                      <IconButton size="small" onClick={() => setLinkPresupuesto(p)} title="Link para ver"><LinkIcon fontSize="small" /></IconButton>
                       <IconButton size="small" color="error" onClick={() => handleEliminar(p.id)} title="Eliminar"><DeleteIcon fontSize="small" /></IconButton>
                     </TableCell>
                   </TableRow>
@@ -379,6 +384,7 @@ const Guardados = ({ onMenuToggle }) => {
                   <IconButton size="small" onClick={() => handleDescargarPDF(d)} sx={{ color: '#fff' }} title="PDF"><PictureAsPdfIcon fontSize="small" /></IconButton>
                   <IconButton size="small" onClick={() => handleWhatsApp(d)} sx={{ color: '#25D366' }} title="WhatsApp"><WhatsAppIcon fontSize="small" /></IconButton>
                   <IconButton size="small" onClick={() => handleEmail(d)} sx={{ color: '#90caf9' }} title="Email"><EmailIcon fontSize="small" /></IconButton>
+                  <IconButton size="small" onClick={() => setLinkPresupuesto(d)} sx={{ color: '#fff' }} title="Link para ver"><LinkIcon fontSize="small" /></IconButton>
                 </Box>
               </Box>
 
@@ -600,6 +606,8 @@ const Guardados = ({ onMenuToggle }) => {
           );
         })()}
       </Dialog>
+      <LinkPDFDialog open={!!linkPresupuesto} getData={() => getPDFDataFromPresupuesto(linkPresupuesto)}
+        onClose={() => setLinkPresupuesto(null)} />
     </Box>
   );
 };

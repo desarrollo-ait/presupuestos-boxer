@@ -49,7 +49,9 @@ REACT_APP_SUPABASE_URL=https://tu-proyecto.supabase.co
 REACT_APP_SUPABASE_ANON_KEY=tu-anon-key
 ```
 
-4. Iniciar la aplicación:
+4. Para los links de visualización de PDF, ejecutar `storage_pdf_links.sql` en el SQL Editor (crea el bucket público `presupuestos-pdf`)
+
+5. Iniciar la aplicación:
 ```bash
 npm start
 ```

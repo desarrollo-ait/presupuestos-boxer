@@ -6,6 +6,7 @@
 
 import jsPDF from 'jspdf';
 import { esMetodoUSD, metodoTieneIva } from './storage';
+import supabase, { isSupabaseConfigured } from './supabaseClient';
 
 // ===== Helpers =====
 const fmtARS = (amount, cotiz) => '$ ' + new Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format((amount || 0) * (cotiz || 1));
@@ -593,4 +594,40 @@ export const compartirPDFs = async (data, { mensajeTexto, tituloShare } = {}) =>
 
   await descargarPDFsSecuencial(results);
   return { shared: false };
+};
+
+// ===== Links de visualización (Supabase Storage) =====
+// Sube el/los PDF(s) a un bucket público y devuelve URLs que se abren en el
+// visor del navegador en lugar de descargarse. Cada subida va a una carpeta
+// con UUID aleatorio para que el link no sea adivinable.
+const PDF_BUCKET = 'presupuestos-pdf';
+
+const storageSafeName = (fileName) => fileName
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[^A-Za-z0-9._-]/g, '_');
+
+const randomId = () => (typeof crypto !== 'undefined' && crypto.randomUUID)
+  ? crypto.randomUUID()
+  : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+
+export const generarLinksPDF = async (data) => {
+  if (!isSupabaseConfigured) {
+    return { success: false, error: 'Los links requieren Supabase configurado' };
+  }
+  const results = await buildPDF(data);
+  const folder = randomId();
+  const links = [];
+  for (const { doc, fileName, planNombre } of results) {
+    const path = `${folder}/${storageSafeName(fileName)}`;
+    // eslint-disable-next-line no-await-in-loop
+    const { error } = await supabase.storage.from(PDF_BUCKET).upload(path, doc.output('blob'), {
+      contentType: 'application/pdf',
+      cacheControl: '3600',
+      upsert: false
+    });
+    if (error) return { success: false, error: error.message };
+    const { data: pub } = supabase.storage.from(PDF_BUCKET).getPublicUrl(path);
+    links.push({ planNombre, fileName, url: pub.publicUrl });
+  }
+  return { success: true, links };
 };
