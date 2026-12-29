@@ -7,6 +7,8 @@
 import jsPDF from 'jspdf';
 import { esMetodoUSD, metodoTieneIva } from './storage';
 import supabase, { isSupabaseConfigured } from './supabaseClient';
+import { buildDuckPDF } from './pdfDuck';
+import { productoDe } from '../config/productos';
 
 // ===== Helpers =====
 const fmtARS = (amount, cotiz) => '$ ' + new Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format((amount || 0) * (cotiz || 1));
@@ -487,7 +489,7 @@ const buildDocForPlanGroup = (planNombre, groupCots, { cliente, numero, cotizaci
 };
 
 // ===== Main build: agrupa cotizaciones por plan y genera un PDF por grupo =====
-export const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, metodosPago, cliente, calculos, empresa, numero, cotizacionDolar, cotizaciones, garantia, validezDias, planesConfig }) => {
+const buildBoxerPDF = async ({ plan, periodo, adicionales, descuento, metodoPago, metodosPago, cliente, calculos, empresa, numero, cotizacionDolar, cotizaciones, garantia, validezDias, planesConfig }) => {
   const allMetodosPago = metodosPago && metodosPago.length > 0 ? metodosPago : (metodoPago ? [metodoPago] : []);
 
   // Build flat list of all cotizaciones
@@ -540,6 +542,9 @@ export const buildPDF = async ({ plan, periodo, adicionales, descuento, metodoPa
 
   return results;
 };
+
+// Cada presupuesto sale con el PDF de su producto
+export const buildPDF = (data) => productoDe(data) === 'duck' ? buildDuckPDF(data) : buildBoxerPDF(data);
 
 // Descarga secuencial de múltiples PDFs, espaciando los clicks para evitar que el
 // navegador bloquee descargas múltiples disparadas sin interacción del usuario (típico en mobile).

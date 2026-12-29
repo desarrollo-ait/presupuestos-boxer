@@ -15,6 +15,11 @@ import Guardados from './pages/Guardados';
 import Configuracion from './pages/Configuracion';
 import Usuarios from './pages/Usuarios';
 import Login from './pages/Login';
+import NuevoPresupuestoDuck from './pages/NuevoPresupuestoDuck';
+import ConfiguracionDuck from './pages/ConfiguracionDuck';
+import SelectorProducto from './components/SelectorProducto';
+import { ProductoProvider, useProducto } from './contexts/ProductoContext';
+import { DUCK } from './config/productos';
 
 // Tema basado en el diseño de Boxer CRM
 const theme = createTheme({
@@ -175,6 +180,43 @@ const theme = createTheme({
   },
 });
 
+// Mismo tema con la estética de Duck
+const temaDuck = createTheme(theme, {
+  palette: {
+    primary: { main: DUCK.oscuro, light: DUCK.gris, dark: '#000000', contrastText: '#FFFFFF' },
+    background: { default: '#FAFAFC', paper: '#FFFFFF' },
+    text: { primary: DUCK.oscuro, secondary: '#6B6B73' }
+  },
+  typography: ['h4', 'h5', 'h6', 'body1', 'body2', 'button', 'caption', 'subtitle1', 'subtitle2'].reduce(
+    (acc, v) => ({ ...acc, [v]: { fontFamily: 'Poppins, Inter, sans-serif' } }),
+    { fontFamily: 'Poppins, Inter, sans-serif' }
+  ),
+  components: {
+    MuiButton: {
+      styleOverrides: {
+        contained: {
+          backgroundColor: DUCK.amarillo,
+          color: DUCK.oscuro,
+          fontWeight: 600,
+          '&:hover': { backgroundColor: '#F2D000' }
+        }
+      }
+    }
+  }
+});
+
+const TemaProducto = ({ children }) => {
+  const { esDuck } = useProducto();
+  const { isAuthenticated } = useAuth();
+  return <ThemeProvider theme={esDuck && isAuthenticated ? temaDuck : theme}>{children}</ThemeProvider>;
+};
+
+// Muestra la pantalla que corresponde al producto activo
+const PorProducto = ({ boxer: Boxer, duck: Duck, ...props }) => {
+  const { esDuck } = useProducto();
+  return esDuck ? <Duck {...props} /> : <Boxer {...props} />;
+};
+
 // Componente para rutas protegidas
 const ProtectedRoute = ({ children }) => {
   const { isAuthenticated, isLoading } = useAuth();
@@ -259,9 +301,11 @@ const AuthenticatedLayout = ({ children }) => {
         sx={{
           flexGrow: 1,
           transition: 'margin 0.3s ease',
+          minWidth: 0,
           width: { xs: '100%', md: 'auto' }
         }}
       >
+        <SelectorProducto />
         {React.Children.map(children, child =>
           React.isValidElement(child)
             ? React.cloneElement(child, { onMenuToggle: handleMobileToggle })
@@ -274,9 +318,10 @@ const AuthenticatedLayout = ({ children }) => {
 
 function App() {
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      <AuthProvider>
+    <AuthProvider>
+      <ProductoProvider>
+      <TemaProducto>
+        <CssBaseline />
         <Router>
           <Routes>
             {/* Ruta de login (pública) */}
@@ -288,7 +333,7 @@ function App() {
               element={
                 <ProtectedRoute>
                   <AuthenticatedLayout>
-                    <NuevoPresupuesto />
+                    <PorProducto boxer={NuevoPresupuesto} duck={NuevoPresupuestoDuck} />
                   </AuthenticatedLayout>
                 </ProtectedRoute>
               }
@@ -308,7 +353,7 @@ function App() {
               element={
                 <ProtectedRoute>
                   <AuthenticatedLayout>
-                    <Configuracion />
+                    <PorProducto boxer={Configuracion} duck={ConfiguracionDuck} />
                   </AuthenticatedLayout>
                 </ProtectedRoute>
               }
@@ -328,8 +373,9 @@ function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Router>
-      </AuthProvider>
-    </ThemeProvider>
+      </TemaProducto>
+      </ProductoProvider>
+    </AuthProvider>
   );
 }
 

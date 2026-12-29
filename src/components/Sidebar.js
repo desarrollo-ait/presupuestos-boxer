@@ -26,6 +26,7 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import LogoutIcon from '@mui/icons-material/Logout';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useProducto } from '../contexts/ProductoContext';
 
 const DRAWER_WIDTH = 240;
 const DRAWER_WIDTH_COLLAPSED = 60;
@@ -34,6 +35,7 @@ const Sidebar = ({ mobileOpen, onMobileClose }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { logout, user, isAdmin } = useAuth();
+  const { marca } = useProducto();
   const [open, setOpen] = useState(false);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -99,8 +101,8 @@ const Sidebar = ({ mobileOpen, onMobileClose }) => {
       }}>
         {(isMobile || open) && (
           <Box>
-            <Typography variant="h6" sx={{ fontWeight: 700, color: '#0066CC' }}>
-              BOXER
+            <Typography variant="h6" sx={{ fontWeight: 700, color: marca.acento }}>
+              {marca.titulo}
             </Typography>
             <Typography variant="body2" sx={{ fontWeight: 500, color: '#757575' }}>
               Presupuestos
@@ -125,9 +127,9 @@ const Sidebar = ({ mobileOpen, onMobileClose }) => {
                 borderRadius: 1,
                 justifyContent: (!isMobile && !open) ? 'center' : 'initial',
                 '&.Mui-selected': {
-                  bgcolor: '#E3F2FD',
+                  bgcolor: marca.acentoSuave,
                   '&:hover': {
-                    bgcolor: '#BBDEFB',
+                    bgcolor: marca.acentoHover,
                   },
                 },
                 '&:hover': {
@@ -136,7 +138,7 @@ const Sidebar = ({ mobileOpen, onMobileClose }) => {
               }}
             >
               <ListItemIcon sx={{
-                color: location.pathname === item.path ? '#0066CC' : '#757575',
+                color: location.pathname === item.path ? marca.acento : '#757575',
                 minWidth: (!isMobile && !open) ? 'auto' : 40,
                 justifyContent: 'center'
               }}>
@@ -147,7 +149,7 @@ const Sidebar = ({ mobileOpen, onMobileClose }) => {
                   primary={item.text}
                   primaryTypographyProps={{
                     fontWeight: location.pathname === item.path ? 600 : 400,
-                    color: location.pathname === item.path ? '#0066CC' : '#212121',
+                    color: location.pathname === item.path ? marca.acento : '#212121',
                     fontSize: '0.875rem'
                   }}
                 />
@@ -165,7 +167,7 @@ const Sidebar = ({ mobileOpen, onMobileClose }) => {
             <Typography variant="caption" color="text.secondary">
               Conectado como:
             </Typography>
-            <Typography variant="body2" sx={{ fontWeight: 500, color: '#0066CC' }}>
+            <Typography variant="body2" sx={{ fontWeight: 500, color: marca.acento }}>
               {user.nombre}
             </Typography>
             <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'capitalize' }}>

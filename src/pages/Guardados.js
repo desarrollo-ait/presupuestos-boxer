@@ -26,6 +26,9 @@ import { getPresupuestos, deletePresupuesto, formatARS, getConfig } from '../ser
 import { generarPDF, compartirPDFs } from '../services/pdfGenerator';
 import LinkPDFDialog from '../components/LinkPDFDialog';
 import { useAuth } from '../contexts/AuthContext';
+import { useProducto } from '../contexts/ProductoContext';
+import { productoDe } from '../config/productos';
+import DetalleDuck from '../components/DetalleDuck';
 
 const PERIODO_LABEL = { mensual: 'Mensual', trimestral: 'Trimestral', semestral: 'Semestral', anual: 'Anual' };
 
@@ -35,7 +38,9 @@ const Guardados = ({ onMenuToggle }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
-  const [presupuestos, setPresupuestos] = useState([]);
+  const { producto, marca, esDuck } = useProducto();
+  const [todos, setPresupuestos] = useState([]);
+  const presupuestos = todos.filter(p => productoDe(p) === producto);
   const [dialogDetalle, setDialogDetalle] = useState(null);
   const [linkPresupuesto, setLinkPresupuesto] = useState(null);
   const [detalleTab, setDetalleTab] = useState(0);
@@ -83,7 +88,7 @@ const Guardados = ({ onMenuToggle }) => {
       metodosPago: presupuesto.metodosPago || (presupuesto.metodoPago ? [presupuesto.metodoPago] : []),
       metodoPago: presupuesto.metodoPago,
       calculos: { precioPlan: presupuesto.subtotal, subtotal: presupuesto.subtotal, descuento: presupuesto.descuentoMonto, total: presupuesto.total },
-      empresa: cfg.empresa, numero: presupuesto.numero,
+      empresa: cfg.empresa, numero: presupuesto.numero, createdAt: presupuesto.createdAt,
       cotizacionDolar: presupuesto.cotizacionDolar || cotizacion,
       cotizaciones: presupuesto.cotizaciones,
       garantia: cfg.garantia, validezDias: cfg.validezDias, planesConfig: cfg.planes
@@ -97,7 +102,7 @@ const Guardados = ({ onMenuToggle }) => {
 
   const handleWhatsApp = async (p) => {
     const totalARS = formatARS(p.total, p.cotizacionDolar || cotizacion);
-    const msg = `Hola ${p.cliente?.nombre || ''}, te envío el presupuesto #${p.numero} de *${p.plan?.nombre}*:\n\nTotal: *${totalARS}*\n\nSaludos, Boxer Gestión`;
+    const msg = `Hola ${p.cliente?.nombre || ''}, te envío el presupuesto #${p.numero} de *${p.plan?.nombre}*:\n\nTotal: *${totalARS}${esDuck ? ' + IVA' : ''}*\n\nSaludos, ${marca.firma}`;
     const data = await getPDFDataFromPresupuesto(p);
     const { shared } = await compartirPDFs(data, { mensajeTexto: msg, tituloShare: `Presupuesto #${p.numero}` });
     if (!shared) {
@@ -110,8 +115,8 @@ const Guardados = ({ onMenuToggle }) => {
 
   const handleEmail = async (p) => {
     const totalARS = formatARS(p.total, p.cotizacionDolar || cotizacion);
-    const subject = `Presupuesto #${p.numero} - ${p.plan?.nombre} - Boxer Gestión`;
-    const body = `Hola ${p.cliente?.nombre || ''},\n\nTe envío el presupuesto #${p.numero} (${p.plan?.nombre}):\n\nTotal: ${totalARS}\n\nSaludos,\nBoxer Gestión`;
+    const subject = `Presupuesto #${p.numero} - ${p.plan?.nombre} - ${marca.firma}`;
+    const body = `Hola ${p.cliente?.nombre || ''},\n\nTe envío el presupuesto #${p.numero} (${p.plan?.nombre}):\n\nTotal: ${totalARS}${esDuck ? ' + IVA' : ''}\n\nSaludos,\n${marca.firma}`;
     const data = await getPDFDataFromPresupuesto(p);
     const { shared } = await compartirPDFs(data, { mensajeTexto: body, tituloShare: subject });
     if (!shared) {
@@ -179,7 +184,7 @@ const Guardados = ({ onMenuToggle }) => {
         <Paper sx={{ p: 2, mb: 3 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: showFilters ? 2 : 0 }}>
             <Button size="small" startIcon={<FilterListIcon />} onClick={() => setShowFilters(!showFilters)}
-              sx={{ color: showFilters ? '#0066CC' : '#757575' }}>
+              sx={{ color: showFilters ? marca.acento : '#757575' }}>
               Filtros {showFilters ? '▲' : '▼'}
             </Button>
             {(filtroCliente || filtroEmpresa || filtroTelefono || filtroFechaDesde || filtroFechaHasta || filtroVendedor) && (
@@ -256,14 +261,14 @@ const Guardados = ({ onMenuToggle }) => {
                         ? [...new Set(p.cotizaciones.map(c => c.plan?.nombre).filter(Boolean))]
                         : [p.plan?.nombre].filter(Boolean)
                       ).map(name => (
-                        <Chip key={name} label={name} size="small" sx={{ bgcolor: '#E3F2FD', color: '#0066CC', fontWeight: 500 }} />
+                        <Chip key={name} label={name} size="small" sx={{ bgcolor: marca.acentoSuave, color: marca.acento, fontWeight: 500 }} />
                       ))}
                     </Box>
                   </Box>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="caption" color="text.secondary">{PERIODO_LABEL[p.plan?.periodo] || 'Mensual'}</Typography>
                     <Box sx={{ textAlign: 'right' }}>
-                      <Typography variant="h6" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(p.total, p.cotizacionDolar || cotizacion)}</Typography>
+                      <Typography variant="h6" sx={{ fontWeight: 700, color: marca.acento }}>{formatARS(p.total, p.cotizacionDolar || cotizacion)}</Typography>
                     </Box>
                   </Box>
                 </CardContent>
@@ -308,7 +313,7 @@ const Guardados = ({ onMenuToggle }) => {
                         ? [...new Set(p.cotizaciones.map(c => c.plan?.nombre).filter(Boolean))]
                         : [p.plan?.nombre].filter(Boolean)
                       ).map(name => (
-                        <Chip key={name} label={name} size="small" sx={{ bgcolor: '#E3F2FD', color: '#0066CC', fontWeight: 500, mr: 0.3 }} />
+                        <Chip key={name} label={name} size="small" sx={{ bgcolor: marca.acentoSuave, color: marca.acento, fontWeight: 500, mr: 0.3 }} />
                       ))}
                     </TableCell>
                     <TableCell><Chip label={PERIODO_LABEL[p.plan?.periodo] || 'Mensual'} size="small" variant="outlined" /></TableCell>
@@ -339,7 +344,7 @@ const Guardados = ({ onMenuToggle }) => {
             </Typography>
             <Box sx={{ textAlign: 'right' }}>
               <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                Total: {formatARS(presupuestosFiltrados.reduce((acc, p) => acc + (p.total || 0), 0), cotizacion)}
+                Total: {formatARS(presupuestosFiltrados.reduce((acc, p) => acc + (p.total || 0), 0), esDuck ? 1 : cotizacion)}{esDuck && ' + IVA'}
               </Typography>
             </Box>
           </Paper>
@@ -351,6 +356,16 @@ const Guardados = ({ onMenuToggle }) => {
         PaperProps={{ sx: { borderRadius: 3, overflow: 'hidden' } }}>
         {dialogDetalle && (() => {
           const d = dialogDetalle;
+          if (productoDe(d) === 'duck') {
+            return (
+              <DetalleDuck presupuesto={d} onClose={() => setDialogDetalle(null)} acciones={<>
+                <IconButton size="small" color="inherit" onClick={() => handleDescargarPDF(d)} title="PDF"><PictureAsPdfIcon fontSize="small" /></IconButton>
+                <IconButton size="small" color="inherit" onClick={() => handleWhatsApp(d)} title="WhatsApp"><WhatsAppIcon fontSize="small" /></IconButton>
+                <IconButton size="small" color="inherit" onClick={() => handleEmail(d)} title="Email"><EmailIcon fontSize="small" /></IconButton>
+                <IconButton size="small" color="inherit" onClick={() => setLinkPresupuesto(d)} title="Link para ver"><LinkIcon fontSize="small" /></IconButton>
+              </>} />
+            );
+          }
           const cDolar = d.cotizacionDolar || cotizacion;
           const cotizacionesArr = d.cotizaciones || [];
           // Build all options from cotizaciones; fallback to main plan
@@ -432,13 +447,13 @@ const Guardados = ({ onMenuToggle }) => {
                     {/* Plan header */}
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
                       <Box>
-                        <Typography variant="h6" sx={{ fontWeight: 700, color: '#0066CC', fontSize: '1rem' }}>
+                        <Typography variant="h6" sx={{ fontWeight: 700, color: marca.acento, fontSize: '1rem' }}>
                           {currentOpt.plan?.nombre}
                         </Typography>
                         <Chip label={pLabel} size="small" variant="outlined" sx={{ mt: 0.3 }} />
                       </Box>
                       <Box sx={{ textAlign: 'right' }}>
-                        <Typography variant="h5" sx={{ fontWeight: 800, color: '#0066CC' }}>{formatARS(currentOpt.total, cDolar)}</Typography>
+                        <Typography variant="h5" sx={{ fontWeight: 800, color: marca.acento }}>{formatARS(currentOpt.total, cDolar)}</Typography>
                         <Typography variant="caption" sx={{ color: '#999' }}>{fmtUSD(currentOpt.total)}</Typography>
                       </Box>
                     </Box>
@@ -471,7 +486,7 @@ const Guardados = ({ onMenuToggle }) => {
                                 <TableRow key={mi} sx={{ '&:nth-of-type(even)': { bgcolor: '#fafafa' } }}>
                                   <TableCell sx={{ fontSize: '0.82rem', fontWeight: 500 }}>{m.nombre}</TableCell>
                                   <TableCell align="right">
-                                    <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem', color: '#0066CC' }}>
+                                    <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.82rem', color: marca.acento }}>
                                       {formatARS(m.precio, cDolar)}
                                     </Typography>
                                   </TableCell>
@@ -489,7 +504,7 @@ const Guardados = ({ onMenuToggle }) => {
                               ))}
                               <TableRow sx={{ bgcolor: '#f0f4ff' }}>
                                 <TableCell sx={{ fontWeight: 700, fontSize: '0.82rem', borderTop: '2px solid #ddd' }}>Subtotal</TableCell>
-                                <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.85rem', color: '#0066CC', borderTop: '2px solid #ddd' }}>
+                                <TableCell align="right" sx={{ fontWeight: 700, fontSize: '0.85rem', color: marca.acento, borderTop: '2px solid #ddd' }}>
                                   {formatARS(optModulos.reduce((acc, m) => acc + (m.precio || 0), 0), cDolar)}
                                 </TableCell>
                                 <TableCell align="right" sx={{ fontWeight: 600, fontSize: '0.78rem', color: '#888', borderTop: '2px solid #ddd' }}>
@@ -533,7 +548,7 @@ const Guardados = ({ onMenuToggle }) => {
                                   <TableRow key={mi} sx={{ '&:nth-of-type(even)': { bgcolor: '#fafafa' } }}>
                                     <TableCell sx={{ fontSize: '0.82rem', fontWeight: 500 }}>{mp.nombre}</TableCell>
                                     <TableCell align="right">
-                                      <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.82rem', color: '#0066CC' }}>
+                                      <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.82rem', color: marca.acento }}>
                                         {formatARS(mpTotal, cDolar)}
                                       </Typography>
                                     </TableCell>
@@ -575,7 +590,7 @@ const Guardados = ({ onMenuToggle }) => {
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', pt: 1, borderTop: '1px solid #eee' }}>
                         <Typography variant="body2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>Total</Typography>
                         <Box sx={{ textAlign: 'right' }}>
-                          <Typography variant="body1" sx={{ fontWeight: 700, color: '#0066CC' }}>{formatARS(currentOpt.total, cDolar)}</Typography>
+                          <Typography variant="body1" sx={{ fontWeight: 700, color: marca.acento }}>{formatARS(currentOpt.total, cDolar)}</Typography>
                           <Typography variant="caption" sx={{ color: '#999' }}>{fmtUSD(currentOpt.total)}</Typography>
                         </Box>
                       </Box>
